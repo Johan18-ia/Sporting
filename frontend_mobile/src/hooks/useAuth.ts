@@ -1,10 +1,5 @@
-// Encargado: Hook - useAuth
-// Descripción: Manejo de autenticación, login/logout y estado del usuario
-// Archivo: src/hooks/useAuth.ts
-// ============================================
-
+// Manejo de autenticación, login/logout y estado del usuario
 // frontend_mobile/src/hooks/useAuth.ts
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, UserLogin, UserRegister } from '../domain/entities/User';
 import { GetUserLocalUseCase } from '../domain/useCases/userLocal/GetUserLocal';
@@ -13,6 +8,7 @@ import { RemoveUserLocalUseCase } from '../domain/useCases/userLocal/RemoveUserL
 import { LoginAuthUseCase } from '../domain/useCases/auth/LoginAuth';
 import { RegisterAuthUseCase } from '../domain/useCases/auth/RegisterAuth';
 import { LocalStorage } from '../data/sources/local/LocalStorage';
+import { ApiDelivery } from '../data/sources/remote/api/ApiDelivery';
 
 interface AuthContextType {
     user: User | null;
@@ -38,13 +34,58 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { getItem, save } = LocalStorage();
 
     useEffect(() => {
-        checkAuth();
+        void (async () => {
+            try {
+                await checkAuth();
+            } catch (err) {
+                console.error('Error checking auth:', err);
+            }
+        })();
     }, []);
+
+    const hydrateStudentProfile = async (userData: User): Promise<User> => {
+        if (userData.role !== 'user') {
+            return userData;
+        }
+        if (userData.user_type === 'parent') {
+            return { ...userData, isStudent: false, studentProfile: null };
+        }
+
+        try {
+            const response = await ApiDelivery.get('/students');
+            const students = Array.isArray(response.data)
+                ? response.data
+                : response.data?.data || [];
+            const studentProfile = students.find(
+                (student: any) => Number(student.user_id) === Number(userData.id)
+            ) || null;
+
+            return {
+                ...userData,
+                isStudent: Boolean(studentProfile) || userData.user_type === 'student',
+                studentProfile,
+                user_type: studentProfile ? 'student' : userData.user_type || 'none',
+                category_id: studentProfile?.category_id ?? userData.category_id,
+                document: userData.document || studentProfile?.document || '',
+                birth_date: userData.birth_date || studentProfile?.birth_date || '',
+                emergency_contact_name: userData.emergency_contact_name || studentProfile?.emergency_contact_name || '',
+                emergency_contact_phone: userData.emergency_contact_phone || studentProfile?.emergency_contact_phone || ''
+            };
+        } catch (profileError) {
+            console.warn('No se pudo verificar el perfil estudiantil:', profileError);
+            return {
+                ...userData,
+                isStudent: userData.isStudent === true || userData.user_type === 'student'
+            };
+        }
+    };
 
     const checkAuth = async () => {
         setLoading(true);
+        // Busca el token guardado
         try {
             const storedToken = await getItem('auth_token');
+            // Busca los datos del usuario
             const userData = await GetUserLocalUseCase();
             const token = storedToken || userData?.session_token || null;
 
@@ -53,11 +94,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             console.log('  Usuario:', userData ? 'Existe' : 'No existe');
 
             if (token && userData) {
-                setUser(userData);
+                const hydratedUser = await hydrateStudentProfile(userData);
+                await SaveUserLocalUseCase(hydratedUser);
+                setUser(hydratedUser);
                 setIsAuthenticated(true);
-                console.log('Sesion activa para:', userData.name);
+                console.log('Sesion activa para:', hydratedUser.name);
             } else {
                 setUser(null);
+                // No hay sesión
                 setIsAuthenticated(false);
                 console.log('No hay sesion activa');
             }
@@ -103,19 +147,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     email: payload?.email || '',
                     password: '',
                     phone: payload?.phone || '',
+                    document: payload?.document || payload?.studentProfile?.document || '',
+                    birth_date: payload?.birth_date || payload?.studentProfile?.birth_date || '',
+                    address: payload?.address || payload?.studentProfile?.address || '',
+                    occupation: payload?.occupation || '',
+                    emergency_contact_name: payload?.emergency_contact_name || payload?.studentProfile?.emergency_contact_name || '',
+                    emergency_contact_phone: payload?.emergency_contact_phone || payload?.studentProfile?.emergency_contact_phone || '',
                     role: payload?.role || 'user',
+                    user_type: payload?.user_type || (payload?.studentProfile ? 'student' : 'none'),
                     image: payload?.image || '',
-                    category_id: payload?.category_id,
+                    category_id: payload?.category_id ?? payload?.studentProfile?.category_id,
+                    isStudent: payload?.user_type === 'student' || payload?.isStudent === true || Boolean(payload?.studentProfile),
+                    studentProfile: payload?.studentProfile || null,
                     session_token: token
                 };
-                await SaveUserLocalUseCase(userData);
-                console.log('Usuario guardado:', userData.name);
+                const hydratedUser = await hydrateStudentProfile(userData);
+                await SaveUserLocalUseCase(hydratedUser);
+                console.log('Usuario guardado:', hydratedUser.name);
 
-                setUser(userData);
+                setUser(hydratedUser);
                 setIsAuthenticated(true);
-                console.log('Login exitoso para:', userData.name);
+                console.log('Login exitoso para:', hydratedUser.name);
 
-                return { success: true, data: userData };
+                return { success: true, data: hydratedUser };
             }
 
             console.log('Login fallo:', response.message);

@@ -118,11 +118,14 @@ class UserController {
                 return
             }
 
-            // No permitir que un usuario se actualice a sí mismo a un rol superior
+            // Un usuario no puede cambiar su propio rol
             const currentUser = AuthController.getAuthState().currentUser
-            if (currentUser && currentUser.id === parseInt(id) && userData.role) {
-                console.warn('⚠️ Usuario intentando cambiar su propio rol')
-                // Opcional: permitir o denegar según política
+            if (currentUser && Number(currentUser.id) === Number(id) && userData.role) {
+                const currentRole = String(currentUser.role || '').toLowerCase()
+                if (String(userData.role).toLowerCase() !== currentRole) {
+                    onError('No puede cambiar su propio rol')
+                    return
+                }
             }
 
             const result = await UserModel.updateUser(id, userData)
@@ -231,6 +234,36 @@ class UserController {
         } catch (error) {
             console.error('❌ Error en toggleUserStatus:', error)
             onError('Error al cambiar estado del usuario')
+        }
+    }
+
+    // ============================================
+    // CAMBIAR CONTRASEÑA DEL USUARIO AUTENTICADO
+    // ============================================
+    static async changePassword(currentPassword, newPassword, onSuccess, onError) {
+        try {
+            if (!currentPassword || !newPassword) {
+                onError('Debes ingresar la contraseña actual y la nueva')
+                return
+            }
+            if (newPassword.length < 6) {
+                onError('La nueva contraseña debe tener al menos 6 caracteres')
+                return
+            }
+            if (currentPassword === newPassword) {
+                onError('La nueva contraseña debe ser diferente a la actual')
+                return
+            }
+
+            const result = await UserModel.changePassword(currentPassword, newPassword)
+            if (result.success) {
+                onSuccess(result.data)
+            } else {
+                onError(result.error)
+            }
+        } catch (error) {
+            console.error('Error en changePassword:', error)
+            onError('Error al cambiar la contraseña')
         }
     }
 }

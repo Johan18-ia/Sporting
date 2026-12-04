@@ -16,6 +16,7 @@ import logoSporting from '../../assets/logo.png';
 // solo se muestra visualmente deshabilitado.
 const ADMIN_NAV_ITEMS = [
     { id: 'dashboard', label: 'Dashboard', icon: IconDashboard },
+    { id: 'profile', label: 'Mi Perfil', icon: IconUser },
     { id: 'users', label: 'Usuarios', icon: IconUsers },
     { id: 'categories', label: 'Categorías', icon: IconTag },
     { id: 'schedules', label: 'Horarios', icon: IconClock },
@@ -23,6 +24,7 @@ const ADMIN_NAV_ITEMS = [
     { id: 'teams', label: 'Equipos', icon: IconShield },
     { id: 'tournaments', label: 'Torneos', icon: IconTrophy },
     { id: 'products', label: 'Productos', icon: IconBag },
+    { id: 'catalog-web', label: 'Catálogo web', icon: IconBag },
     { id: 'reports', label: 'Reportes', icon: IconDownload },
 ];
 

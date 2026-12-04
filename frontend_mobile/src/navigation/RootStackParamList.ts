@@ -7,6 +7,7 @@ import { User } from '../domain/entities/User';
 
 export type RootStackParamList = {
     // Public
+    Welcome: undefined;
     Home: undefined;
     PublicTabs: undefined;
     SobreNosotros: undefined;
@@ -14,6 +15,9 @@ export type RootStackParamList = {
     // Auth
     Login: undefined;
     Register: undefined;
+    ForgotPassword: undefined;
+    ResetPassword: { email: string };
+    PublicCatalog: undefined;
     
     // Main
     MainTabs: { screen?: 'Dashboard' | 'Users' | 'Students' | 'Products' | 'Profile' } | undefined;
@@ -52,4 +56,5 @@ export type RootStackParamList = {
     Profile: undefined;
     ProfileDetail: undefined;
     Settings: undefined;
+    ChangePassword: undefined;
 };

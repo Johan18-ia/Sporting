@@ -31,6 +31,18 @@ export const IconClock = () => (
     <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
 );
 
+export const IconCalendar = () => (
+    <svg {...base}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
+);
+
+export const IconMapPin = () => (
+    <svg {...base}><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
+);
+
+export const IconChevronRight = () => (
+    <svg {...base}><path d="m9 18 6-6-6-6" /></svg>
+);
+
 export const IconGraduate = () => (
     <svg {...base}><path d="M2 9.5 12 5l10 4.5-10 4.5-10-4.5Z" /><path d="M6 11.5V17c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5" /></svg>
 );

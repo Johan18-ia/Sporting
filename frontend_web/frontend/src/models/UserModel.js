@@ -134,7 +134,7 @@ class UserModel {
         try {
             console.log(`✏️ Actualizando usuario ID: ${id}`)
 
-            const endpoint = API_CONFIG.ENDPOINTS.USER_UPDATE
+            const endpoint = API_CONFIG.ENDPOINTS.USER_UPDATE.replace(':id', id)
 
             const updateData = {}
             if (userData.name !== undefined) updateData.name = userData.name
@@ -186,7 +186,7 @@ class UserModel {
         try {
             console.log(`📝 Actualizando campo(s) de usuario ID: ${id}`, partialData)
 
-            const endpoint = API_CONFIG.ENDPOINTS.USER_UPDATE
+            const endpoint = API_CONFIG.ENDPOINTS.USER_UPDATE.replace(':id', id)
 
             // Agregar el ID al objeto para el backend
             const patchData = { id, ...partialData }
@@ -210,6 +210,31 @@ class UserModel {
             return {
                 success: false,
                 error: error.message || 'Error al actualizar campo'
+            }
+        }
+    }
+
+    // ============================================
+    // PUT - CAMBIAR CONTRASEÑA DEL USUARIO AUTENTICADO
+    // ============================================
+    static async changePassword(currentPassword, newPassword) {
+        try {
+            const response = await httpService.put(
+                API_CONFIG.ENDPOINTS.USER_CHANGE_PASSWORD,
+                { currentPassword, newPassword },
+                true
+            )
+
+            return {
+                success: true,
+                data: response.data || response,
+                message: response.message || 'Contraseña actualizada correctamente'
+            }
+        } catch (error) {
+            console.error('Error al cambiar contraseña:', error)
+            return {
+                success: false,
+                error: error.message || 'Error al cambiar contraseña'
             }
         }
     }
