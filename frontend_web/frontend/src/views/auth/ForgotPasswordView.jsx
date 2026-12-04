@@ -8,8 +8,6 @@ const ForgotPasswordView = () => {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
-  const [recoveryCode, setRecoveryCode] = useState('')
   const navigate = useNavigate()
 
   const handleSubmit = async (e) => {
@@ -27,8 +25,6 @@ const ForgotPasswordView = () => {
 
     setLoading(true)
     setError('')
-    setInfo('')
-    setRecoveryCode('')
 
     try {
       const result = await AuthModel.forgotPassword(value)
@@ -36,11 +32,8 @@ const ForgotPasswordView = () => {
         setError(result.error || 'No se pudo generar el código')
         return
       }
-      setInfo(result.message || 'Código generado correctamente')
-      if (result.data?.recoveryCode) {
-        setRecoveryCode(result.data.recoveryCode)
-      }
       sessionStorage.setItem('sporting_reset_email', value)
+      navigate('/reset-password', { replace: true })
     } catch (err) {
       setError(err?.message || 'Error de conexión')
     } finally {
@@ -66,27 +59,6 @@ const ForgotPasswordView = () => {
           </div>
 
           {error && <AlertMessage type="error" message={error} onClose={() => setError('')} />}
-          {info && <AlertMessage type="success" message={info} onClose={() => setInfo('')} />}
-
-          {recoveryCode && (
-            <div
-              style={{
-                marginBottom: 16,
-                padding: '14px 16px',
-                borderRadius: 12,
-                background: 'rgba(139,0,0,0.06)',
-                border: '1px solid rgba(139,0,0,0.15)',
-                textAlign: 'center'
-              }}
-            >
-              <p style={{ margin: '0 0 6px', fontSize: 13, color: '#6b5555' }}>
-                Código de recuperación (válido 15 min)
-              </p>
-              <p style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: 4, color: '#8B0000' }}>
-                {recoveryCode}
-              </p>
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="login-form">
             <div className="form-group">
@@ -111,17 +83,6 @@ const ForgotPasswordView = () => {
               {loading ? 'Generando código...' : 'Generar código'}
             </button>
           </form>
-
-          {recoveryCode && (
-            <button
-              type="button"
-              className="login-button sporting-login-btn"
-              style={{ marginTop: 10, background: '#5a0000' }}
-              onClick={() => navigate('/reset-password')}
-            >
-              Continuar a restablecer contraseña
-            </button>
-          )}
 
           <div className="login-footer sporting-footer">
             <p>

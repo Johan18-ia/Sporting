@@ -31,6 +31,36 @@ describe('Autenticación - HU01 y HU02', () => {
     cy.window().its('localStorage.auth_token').should('be.a', 'string')
   })
 
+  it('muestra el catálogo web como sección del dashboard sin cambiar de ruta', () => {
+    cy.loginAsAdmin()
+
+    cy.get('.app-sidebar-nav').contains('Catálogo web').click()
+    cy.location('pathname').should('eq', '/dashboard')
+    cy.get('.sidebar-nav-item.is-active').should('contain.text', 'Catálogo web')
+    cy.get('.public-home .ph-hero').should('be.visible')
+    cy.get('.public-home .ph-pillars').should('exist')
+    cy.get('.public-home .ph-highlights').should('exist')
+    cy.get('.public-home .ph-cta').should('exist')
+    cy.get('.public-home .ph-about').should('exist')
+    cy.get('.public-home .ph-catalog').should('exist')
+
+    cy.visit('/catalogo')
+    cy.location('pathname').should('eq', '/dashboard')
+
+    cy.visit('/')
+    cy.location('pathname').should('eq', '/dashboard')
+  })
+
+  it('redirige al dashboard si una sesión activa intenta abrir login o registro', () => {
+    cy.loginAsAdmin()
+
+    cy.visit('/login')
+    cy.location('pathname').should('eq', '/dashboard')
+
+    cy.visit('/register')
+    cy.location('pathname').should('eq', '/dashboard')
+  })
+
   it('HU01 - rechaza credenciales inválidas', () => {
     cy.intercept('POST', '**/api/users/login', {
       statusCode: 401,
@@ -81,6 +111,6 @@ describe('Autenticación - HU01 y HU02', () => {
     cy.loginAsAdmin()
     cy.get('button[title="Cerrar sesión"]').first().click()
     cy.window().its('localStorage.auth_token').should('be.undefined')
-    cy.location('pathname', { timeout: 5000 }).should('eq', '/login')
+    cy.location('pathname', { timeout: 5000 }).should('eq', '/catalogo')
   })
 })

@@ -21,7 +21,6 @@ const initialForm = {
     password: '',
     confirmPassword: '',
     phone: '',
-    role: 'user',
     user_type: 'student',
     emergency_contact_name: '',
     emergency_contact_phone: '',
@@ -486,40 +485,6 @@ const RegisterView = () => {
                             className={`sporting-input ${getFieldError('phone', formData.phone) ? 'field-invalid' : ''}`}
                         />
                         {getFieldError('phone', formData.phone) && <small className="field-error-message">{getFieldError('phone', formData.phone)}</small>}
-                    </div>
-
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label htmlFor="role">Rol</label>
-                            <select
-                                id="role"
-                                name="role"
-                                value={formData.role}
-                                onChange={handleChange}
-                                disabled={loading || currentUser?.role === 'seller'}
-                                className="sporting-input"
-                            >
-                                <option value="user">Usuario</option>
-                                <option value="seller">Moderador</option>
-                                {currentUser?.role === 'admin' && <option value="admin">Administrador</option>}
-                            </select>
-                        </div>
-                        {currentUser?.role === 'admin' && (
-                            <div className="form-group">
-                                <label htmlFor="is_active">Estado</label>
-                                <select
-                                    id="is_active"
-                                    name="is_active"
-                                    value={formData.is_active}
-                                    onChange={handleChange}
-                                    disabled={loading}
-                                    className="sporting-input"
-                                >
-                                    <option value={1}>Activo</option>
-                                    <option value={0}>Inactivo</option>
-                                </select>
-                            </div>
-                        )}
                     </div>
 
                     <div className="form-group">

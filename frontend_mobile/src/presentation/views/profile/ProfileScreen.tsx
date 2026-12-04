@@ -25,7 +25,9 @@ export const ProfileScreen = () => {
     const navigation = useNavigation<ProfileNavigationProp>();
     const { user, logout, loading } = useAuth();
     const canManageAdmin = user?.role === 'admin' || user?.role === 'seller';
-    const isStudent = user?.role === 'user' && (user?.isStudent === true || Boolean(user?.studentProfile));
+    const isStudent = user?.role === 'user' && (
+        user?.user_type === 'student' || user?.isStudent === true || Boolean(user?.studentProfile)
+    );
     const [logoutLoading, setLogoutLoading] = useState(false);
 
     const handleLogout = () => {

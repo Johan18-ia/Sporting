@@ -191,39 +191,90 @@ User.changePassword = async (userId, newPassword, result) => {
         console.error('Error al hashear contraseña:', error);
         result(error, null);
     }
+};
 
-    // ====================================================
-// RECUPERACIÓN DE CONTRASEÑA 
 // ====================================================
-const resetCodes = new Map(); // email -> { code, expiresAt, userId }
+// RECUPERACIÓN DE CONTRASEÑA
+// ====================================================
+const invalidResetCode = (message) => Object.assign(new Error(message), {
+    code: 'INVALID_RESET_CODE'
+});
 
 User.generateResetCode = (email, userId, result) => {
     const normalized = String(email || '').trim().toLowerCase();
-    const code = String(crypto.randomInt(100000, 999999));
-    const expiresAt = Date.now() + 15 * 60 * 1000;
-    resetCodes.set(normalized, { code, expiresAt, userId });
-    result(null, { code, expiresAt, userId, email: normalized });
+    const code = String(crypto.randomInt(100000, 1000000));
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const sql = `
+        INSERT INTO password_reset_codes (email, user_id, code_hash, expires_at, attempts)
+        VALUES (?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE), 0)
+        ON DUPLICATE KEY UPDATE
+            user_id = VALUES(user_id),
+            code_hash = VALUES(code_hash),
+            expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE),
+            attempts = 0
+    `;
+
+    db.query(sql, [normalized, userId, codeHash], (err) => {
+        if (err) {
+            return result(err, null);
+        }
+        result(null, { code, email: normalized });
+    });
 };
 
 User.verifyResetCode = (email, code, result) => {
     const normalized = String(email || '').trim().toLowerCase();
-    const entry = resetCodes.get(normalized);
-    if (!entry) {
-        return result({ message: 'No hay solicitud de recuperación activa para este correo' }, null);
-    }
-    if (Date.now() > entry.expiresAt) {
-        resetCodes.delete(normalized);
-        return result({ message: 'El código ha expirado. Solicita uno nuevo.' }, null);
-    }
-    if (String(code).trim() !== String(entry.code)) {
-        return result({ message: 'Código incorrecto' }, null);
-    }
-    result(null, entry);
+    const sql = `
+        SELECT user_id AS userId, code_hash AS codeHash, attempts,
+               (expires_at <= UTC_TIMESTAMP()) AS expired
+        FROM password_reset_codes
+        WHERE email = ?
+    `;
+
+    db.query(sql, [normalized], (err, rows) => {
+        if (err) {
+            return result(err, null);
+        }
+
+        const entry = rows[0];
+        if (!entry) {
+            return result(invalidResetCode('No hay solicitud de recuperación activa para este correo'), null);
+        }
+        if (entry.expired) {
+            return User.clearResetCode(normalized, (clearErr) => {
+                result(clearErr || invalidResetCode('El código ha expirado. Solicita uno nuevo.'), null);
+            });
+        }
+
+        const submittedHash = crypto.createHash('sha256').update(String(code).trim()).digest();
+        const storedHash = Buffer.from(entry.codeHash, 'hex');
+        if (submittedHash.length !== storedHash.length || !crypto.timingSafeEqual(submittedHash, storedHash)) {
+            if (Number(entry.attempts) >= 4) {
+                return User.clearResetCode(normalized, (clearErr) => {
+                    result(clearErr || invalidResetCode('Se agotaron los intentos. Solicita un nuevo código.'), null);
+                });
+            }
+
+            return db.query(
+                'UPDATE password_reset_codes SET attempts = attempts + 1 WHERE email = ?',
+                [normalized],
+                (updateErr) => result(
+                    updateErr || invalidResetCode('Código incorrecto'),
+                    null
+                )
+            );
+        }
+
+        result(null, { userId: Number(entry.userId) });
+    });
 };
 
-User.clearResetCode = (email) => {
-    resetCodes.delete(String(email || '').trim().toLowerCase());
-};
+User.clearResetCode = (email, result = () => {}) => {
+    db.query(
+        'DELETE FROM password_reset_codes WHERE email = ?',
+        [String(email || '').trim().toLowerCase()],
+        result
+    );
 };
 
 module.exports = User;

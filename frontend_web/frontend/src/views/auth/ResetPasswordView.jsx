@@ -13,13 +13,41 @@ const ResetPasswordView = () => {
     confirmPassword: ''
   }))
   const [loading, setLoading] = useState(false)
+  const [resending, setResending] = useState(false)
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
   const [success, setSuccess] = useState('')
 
   const handleChange = (e) => {
     const { name, value } = e.target
     setForm((prev) => ({ ...prev, [name]: value }))
     if (error) setError('')
+    if (info) setInfo('')
+  }
+
+  const handleResendCode = async () => {
+    const email = form.email.trim().toLowerCase()
+    if (!email) {
+      setError('No hay un correo asociado. Vuelve a solicitar el código.')
+      return
+    }
+
+    setResending(true)
+    setError('')
+    setInfo('')
+
+    try {
+      const result = await AuthModel.forgotPassword(email)
+      if (!result.success) {
+        setError(result.error || 'No se pudo reenviar el código')
+        return
+      }
+      setInfo(result.message || 'Si la cuenta existe, recibirás un nuevo código.')
+    } catch (err) {
+      setError(err?.message || 'Error de conexión')
+    } finally {
+      setResending(false)
+    }
   }
 
   const handleSubmit = async (e) => {
@@ -44,6 +72,7 @@ const ResetPasswordView = () => {
 
     setLoading(true)
     setError('')
+    setInfo('')
     setSuccess('')
 
     try {
@@ -80,6 +109,7 @@ const ResetPasswordView = () => {
           </div>
 
           {error && <AlertMessage type="error" message={error} onClose={() => setError('')} />}
+          {info && <AlertMessage type="success" message={info} onClose={() => setInfo('')} />}
           {success && <AlertMessage type="success" message={success} onClose={() => setSuccess('')} />}
 
           <form onSubmit={handleSubmit} className="login-form">
@@ -90,9 +120,8 @@ const ResetPasswordView = () => {
                 id="email"
                 name="email"
                 value={form.email}
-                onChange={handleChange}
                 className="sporting-input"
-                disabled={loading}
+                disabled
                 autoComplete="email"
               />
             </div>
@@ -147,6 +176,15 @@ const ResetPasswordView = () => {
               {loading ? 'Guardando...' : 'Restablecer contraseña'}
             </button>
           </form>
+
+          <button
+            type="button"
+            className="login-back-btn"
+            onClick={handleResendCode}
+            disabled={loading || resending}
+          >
+            {resending ? 'Enviando código...' : '¿No recibiste el código? Reenviar'}
+          </button>
         </div>
       </div>
     </div>

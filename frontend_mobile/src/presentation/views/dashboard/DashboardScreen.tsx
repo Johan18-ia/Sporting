@@ -20,6 +20,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../../hooks/useAuth';
 import { MyColors } from '../../theme/AppTheme';
 import { ApiDelivery } from '../../../data/sources/remote/api/ApiDelivery';
+import { CatalogScreen } from '../catalog/CatalogScreen';
 
 interface DashboardStats {
   students: number;
@@ -50,7 +51,11 @@ export const DashboardScreen = () => {
   const [studentError, setStudentError] = useState<string | null>(null);
   const [studentLoading, setStudentLoading] = useState(false);
 
-  const isStudent = user?.role === 'user';
+  const isStudent = user?.role === 'user' && (
+    user?.user_type === 'student' || user?.isStudent === true || Boolean(user?.studentProfile)
+  );
+  const isRegularUser = user?.role === 'user' && !isStudent;
+  const canManageUsers = user?.role === 'admin' || user?.role === 'seller';
 
   const extractArray = (result: PromiseSettledResult<any>, label: string): any[] => {
     if (result.status === 'rejected') {
@@ -119,13 +124,13 @@ export const DashboardScreen = () => {
         ? schedulesRes.data
         : schedulesRes.data?.data || [];
 
-      const userId = user?.id;
-      const categoryId = user?.category_id;
+      const userId = user?.id || user?.studentProfile?.user_id;
+      const categoryId = user?.studentProfile?.category_id || user?.category_id;
 
       const myTournamentsData = tournamentsData.filter((t: any) =>
         Array.isArray(t.students) && userId
           ? t.students.some(
-              (s: any) => s?.id === userId || s?.student_id === userId
+              (s: any) => Number(s?.id) === Number(userId) || Number(s?.student_id) === Number(userId)
             )
           : false
       );
@@ -166,7 +171,7 @@ export const DashboardScreen = () => {
       style={styles.statCard}
       onPress={onPress}
       activeOpacity={0.7}
-      disabled={isStudent}
+      disabled={!onPress}
     >
       <View style={styles.statIconBox}>
         <Ionicons name={icon} size={22} color={MyColors.primary} />
@@ -194,7 +199,7 @@ export const DashboardScreen = () => {
     </TouchableOpacity>
   );
 
-  if (isStudent) {
+  if (isStudent || isRegularUser) {
     return (
       <ScrollView
         style={styles.container}
@@ -209,10 +214,10 @@ export const DashboardScreen = () => {
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.greeting}>
-              Hola, {user?.name || 'Estudiante'}
+              Hola, {user?.name || (isStudent ? 'Estudiante' : 'Sporting')}
             </Text>
             <Text style={styles.greetingSub}>
-              Panel de estudiante de Sporting Club
+              {isStudent ? 'Tu actividad en Sporting Club' : 'Bienvenido a Sporting Club'}
             </Text>
           </View>
           <TouchableOpacity
@@ -229,26 +234,29 @@ export const DashboardScreen = () => {
           </View>
         ) : null}
 
-        <View style={styles.statsGrid}>
-          <StatCard
-            icon="school-outline"
-            label="Categoría"
-            value={user?.category_id || 'Sin asignar'}
-            onPress={() => {}}
-          />
-          <StatCard
-            icon="time-outline"
-            label="Mis Horarios"
-            value={mySchedules.length}
-            onPress={() => {}}
-          />
-          <StatCard
-            icon="trophy-outline"
-            label="Mis Torneos"
-            value={myTournaments.length}
-            onPress={() => {}}
-          />
-        </View>
+        {isStudent && (
+          <View style={styles.statsGrid}>
+            <StatCard
+              icon="school-outline"
+              label="Categoría"
+              value={user?.studentProfile?.category_year || user?.category_id || 'Sin asignar'}
+            />
+            <StatCard
+              icon="time-outline"
+              label="Mis Horarios"
+              value={mySchedules.length}
+              onPress={() => navigation.navigate('Schedules')}
+            />
+            <StatCard
+              icon="trophy-outline"
+              label="Mis Torneos"
+              value={myTournaments.length}
+              onPress={() => navigation.navigate('Tournaments')}
+            />
+          </View>
+        )}
+
+        <CatalogScreen embedded />
       </ScrollView>
     );
   }
@@ -320,7 +328,23 @@ export const DashboardScreen = () => {
         />
       </View>
 
-      
+      {canManageUsers && (
+        <TouchableOpacity
+          style={styles.publicCatalogAction}
+          onPress={() => navigation.navigate('PublicCatalog')}
+          activeOpacity={0.85}
+        >
+          <View style={styles.publicCatalogIcon}>
+            <Ionicons name="globe-outline" size={23} color="#fff" />
+          </View>
+          <View style={styles.publicCatalogCopy}>
+            <Text style={styles.publicCatalogTitle}>Catálogo web</Text>
+            <Text style={styles.publicCatalogSubtitle}>Vista pública de Sporting y sus productos</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={MyColors.primary} />
+        </TouchableOpacity>
+      )}
+
     </ScrollView>
   );
 };
@@ -445,6 +469,40 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#3a2a2a',
     textAlign: 'center'
+  },
+  publicCatalogAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 18,
+    marginBottom: 30,
+    padding: 14,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(139,0,0,0.08)'
+  },
+  publicCatalogIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: MyColors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12
+  },
+  publicCatalogCopy: {
+    flex: 1
+  },
+  publicCatalogTitle: {
+    color: '#222',
+    fontSize: 15,
+    fontWeight: '800'
+  },
+  publicCatalogSubtitle: {
+    color: '#777',
+    fontSize: 12,
+    marginTop: 3
   }
 });
 

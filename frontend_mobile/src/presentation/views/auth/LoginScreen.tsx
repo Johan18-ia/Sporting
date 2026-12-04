@@ -13,7 +13,6 @@ import {
     ScrollView,
     KeyboardAvoidingView,
     Platform,
-    Alert,
     ActivityIndicator
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -158,7 +157,7 @@ export const LoginScreen = () => {
                         )}
                     </TouchableOpacity>
 
-                    <TouchableOpacity onPress={() => Alert.alert('Recuperar contraseña', 'Para restablecer tu contraseña, comunícate con el administrador del sistema.') } style={{ alignItems: 'center', marginTop: 12 }}>
+                    <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')} style={{ alignItems: 'center', marginTop: 12 }}>
                         <Text style={{ color: MyColors.primary }}>¿Olvidaste tu contraseña?</Text>
                     </TouchableOpacity>
 
