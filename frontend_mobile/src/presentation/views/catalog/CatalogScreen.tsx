@@ -27,7 +27,7 @@ interface Product {
     imagen?: string;
 }
 
-export const CatalogScreen = () => {
+export const CatalogScreen = ({ embedded = false }: { embedded?: boolean }) => {
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -57,19 +57,14 @@ export const CatalogScreen = () => {
         loadProducts();
     };
 
-    return (
-        <ScrollView
-            style={styles.container}
-            refreshControl={
-                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[MyColors.primary]} />
-            }
-        >
+    const content = (
+        <>
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Catálogo</Text>
                 <Text style={styles.headerSubtitle}>Encuentra todo lo que necesitas para tu entrenamiento</Text>
             </View>
 
-            <View style={styles.grid}>
+            <View style={[styles.grid, embedded && styles.embeddedGrid]}>
                 {loading && <ActivityIndicator size="large" color={MyColors.primary} style={{ marginTop: 30 }} />}
                 {error && <Text style={styles.errorText}>{error}</Text>}
 
@@ -101,6 +96,21 @@ export const CatalogScreen = () => {
                     </View>
                 ))}
             </View>
+        </>
+    );
+
+    if (embedded) {
+        return <View style={styles.embeddedContainer}>{content}</View>;
+    }
+
+    return (
+        <ScrollView
+            style={styles.container}
+            refreshControl={
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[MyColors.primary]} />
+            }
+        >
+            {content}
         </ScrollView>
     );
 };

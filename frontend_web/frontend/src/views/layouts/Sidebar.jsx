@@ -24,6 +24,7 @@ const ADMIN_NAV_ITEMS = [
     { id: 'teams', label: 'Equipos', icon: IconShield },
     { id: 'tournaments', label: 'Torneos', icon: IconTrophy },
     { id: 'products', label: 'Productos', icon: IconBag },
+    { id: 'catalog-web', label: 'Catálogo web', icon: IconBag },
     { id: 'reports', label: 'Reportes', icon: IconDownload },
 ];
 

@@ -27,6 +27,7 @@ import TeamsView from './TeamsView'
 import ReportsView from './ReportsView'
 import ProfileView from './ProfileView'
 import StudentDashboardView from './StudentDashboardView'
+import CatalogoView from '../public/CatalogoView'
 import '../../styles/Dashboard.css'
 import '../../styles/DashboardChart.css'
 import '../../styles/Users.css'
@@ -44,7 +45,6 @@ const METRIC_META = [
 const DashboardView = () => {
   const { currentUser, logout } = useAuth()
   const [activeTab, setActiveTab] = useState('dashboard')
-  const [logoutMessage, setLogoutMessage] = useState('')
   const navigate = useNavigate()
 
   const [overview, setOverview] = useState({
@@ -93,8 +93,7 @@ const DashboardView = () => {
   const handleLogout = async () => {
     try {
       await logout()
-      setLogoutMessage('Sesión cerrada exitosamente')
-      setTimeout(() => navigate('/login'), 1500)
+      navigate(ROUTES.CATALOGO, { replace: true })
     } catch (error) {
       console.error('Error al cerrar sesión:', error)
     }
@@ -140,13 +139,6 @@ const DashboardView = () => {
         user={currentUser}
         onLogout={handleLogout}
       >
-        {logoutMessage && (
-          <AlertMessage
-            type="success"
-            message={logoutMessage}
-            onClose={() => setLogoutMessage('')}
-          />
-        )}
         <StudentDashboardView activeTab={activeTab} />
       </MainLayout>
     )
@@ -283,6 +275,8 @@ const DashboardView = () => {
         return <SchedulesView />
       case 'products':
         return <ProductsView />
+      case 'catalog-web':
+        return <CatalogoView />
       case 'students':
         return <StudentsView />
       case 'tournaments':
@@ -303,13 +297,6 @@ const DashboardView = () => {
       user={currentUser}
       onLogout={handleLogout}
     >
-      {logoutMessage && (
-        <AlertMessage
-          type="success"
-          message={logoutMessage}
-          onClose={() => setLogoutMessage('')}
-        />
-      )}
       <div key={activeTab}>{renderContent()}</div>
     </MainLayout>
   )

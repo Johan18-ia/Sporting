@@ -7,6 +7,16 @@ export const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#f5f5f5',
     },
+    embeddedContainer: {
+        marginTop: 20,
+        marginBottom: 24,
+        backgroundColor: '#f5f5f5',
+        borderRadius: 16,
+        overflow: 'hidden',
+    },
+    embeddedGrid: {
+        padding: 12,
+    },
     header: {
         backgroundColor: '#fff',
         padding: 20,

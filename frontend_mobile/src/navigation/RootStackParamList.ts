@@ -15,6 +15,9 @@ export type RootStackParamList = {
     // Auth
     Login: undefined;
     Register: undefined;
+    ForgotPassword: undefined;
+    ResetPassword: { email: string };
+    PublicCatalog: undefined;
     
     // Main
     MainTabs: { screen?: 'Dashboard' | 'Users' | 'Students' | 'Products' | 'Profile' } | undefined;

@@ -24,7 +24,9 @@ describe('Vistas públicas', () => {
     cy.intercept('POST', '**/api/users/create', { statusCode: 201, body: { success: true, data: { id: 91, email } } }).as('register')
     cy.visit('/register')
     cy.wait('@getCategories')
+    cy.get('[name="role"]').should('not.exist')
     cy.get('[name="user_type"][value="parent"]').check()
+    cy.get('[name="role"]').should('not.exist')
     cy.get('input[name="name"]').type('Padre')
     cy.get('input[name="lastname"]').type('Prueba')
     cy.get('input[name="document"]').type('9000001234')
@@ -33,7 +35,11 @@ describe('Vistas públicas', () => {
     cy.get('input[name="confirmPassword"]').type('Sporty123')
     cy.get('input[name="phone"]').type('3001239876')
     cy.get('button[type="submit"]').click()
-    cy.wait('@register').its('request.body.email').should('eq', email)
+    cy.wait('@register').its('request.body').should('include', {
+      email,
+      role: 'user',
+      user_type: 'parent'
+    })
     cy.get('.alert-success').should('contain.text', 'Usuario creado exitosamente')
   })
 })

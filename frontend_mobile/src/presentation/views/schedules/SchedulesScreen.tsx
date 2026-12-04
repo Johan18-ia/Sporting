@@ -46,7 +46,9 @@ const getTodayDayName = (): string => {
 
 export const SchedulesScreen = () => {
     const { user } = useAuth();
-    const isStudent = user?.role === 'user' && (user?.isStudent === true || Boolean(user?.studentProfile));
+    const isStudent = user?.role === 'user' && (
+        user?.user_type === 'student' || user?.isStudent === true || Boolean(user?.studentProfile)
+    );
     const [schedules, setSchedules] = useState<Schedule[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
@@ -86,8 +88,10 @@ export const SchedulesScreen = () => {
                     'Sin categoría'
             }));
             const categoryId = user?.studentProfile?.category_id || user?.category_id;
-            setSchedules(isStudent && categoryId
-                ? enriched.filter((schedule: Schedule) => Number(schedule.id_category) === Number(categoryId))
+            setSchedules(isStudent
+                ? (categoryId
+                    ? enriched.filter((schedule: Schedule) => Number(schedule.id_category) === Number(categoryId))
+                    : [])
                 : enriched);
         } catch (error) {
             Alert.alert('Error', 'No se pudieron cargar los horarios');
@@ -200,13 +204,8 @@ export const SchedulesScreen = () => {
 
 
     const daySchedules = useMemo(() => {
-        if (isStudent) {
-            return schedules.slice().sort((a, b) =>
-                `${a.day_of_week}-${a.start_time}`.localeCompare(`${b.day_of_week}-${b.start_time}`)
-            );
-        }
         let list = schedules.filter((s) => s.day_of_week === selectedDay);
-        if (filterCategory) {
+        if (!isStudent && filterCategory) {
             list = list.filter((s) => s.id_category === parseInt(filterCategory));
         }
         return list.slice().sort((a, b) =>

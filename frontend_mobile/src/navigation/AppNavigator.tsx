@@ -15,6 +15,7 @@ import { AboutScreen } from '../presentation/views/home/AboutScreen';
 import { PublicTabNavigator } from './PublicTabNavigator';
 import { LoginScreen } from '../presentation/views/auth/LoginScreen';
 import { RegisterScreen } from '../presentation/views/auth/RegisterScreen';
+import { ForgotPasswordScreen, ResetPasswordScreen } from '../presentation/views/auth/PasswordRecoveryScreens';
 import { DashboardScreen } from '../presentation/views/dashboard/DashboardScreen';
 import { UsersScreen } from '../presentation/views/users/UsersScreen';
 import { UserDetailScreen } from '../presentation/views/users/UserDetailScreen';
@@ -49,7 +50,9 @@ const MainTabs = ({ route }: { route: RouteProp<RootStackParamList, 'MainTabs'> 
     const [quickActionsVisible, setQuickActionsVisible] = useState(false);
     const radialProgress = useRef(new Animated.Value(0)).current;
     const canManageUsers = user?.role === 'admin' || user?.role === 'seller';
-    const isStudent = user?.role === 'user' && (user?.isStudent === true || Boolean(user?.studentProfile));
+    const isStudent = user?.role === 'user' && (
+        user?.user_type === 'student' || user?.isStudent === true || Boolean(user?.studentProfile)
+    );
     const isRegularUser = user?.role === 'user' && !isStudent;
     const requestedRoute = route?.params?.screen;
     const initialRouteName = requestedRoute === 'Students' && !canManageUsers
@@ -421,6 +424,8 @@ export const AppNavigator = () => {
     return (
         <NavigationContainer>
             <Stack.Navigator
+                key={isAuthenticated ? 'authenticated' : 'public'}
+                initialRouteName={isAuthenticated ? 'MainTabs' : 'PublicTabs'}
                 screenOptions={{
                     headerStyle: {
                         backgroundColor: MyColors.primary,
@@ -467,6 +472,16 @@ export const AppNavigator = () => {
                             component={RegisterScreen}
                             options={{ headerShown: false }}
                         />
+                        <Stack.Screen
+                            name="ForgotPassword"
+                            component={ForgotPasswordScreen}
+                            options={{ headerShown: false }}
+                        />
+                        <Stack.Screen
+                            name="ResetPassword"
+                            component={ResetPasswordScreen}
+                            options={{ headerShown: false }}
+                        />
                     </>
                 ) : (
                  
@@ -477,6 +492,12 @@ export const AppNavigator = () => {
                             component={MainTabs}
                             options={{ headerShown: false }}
                         />
+                        <Stack.Screen
+                            name="PublicCatalog"
+                            options={{ title: 'Catálogo web' }}
+                        >
+                            {() => <HomeScreen showLoginAction={false} />}
+                        </Stack.Screen>
                         <Stack.Screen
                             name="UserDetail"
                             component={UserDetailScreen}

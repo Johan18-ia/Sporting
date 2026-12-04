@@ -43,6 +43,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         })();
     }, []);
 
+    const hydrateStudentProfile = async (userData: User): Promise<User> => {
+        if (userData.role !== 'user') {
+            return userData;
+        }
+        if (userData.user_type === 'parent') {
+            return { ...userData, isStudent: false, studentProfile: null };
+        }
+
+        try {
+            const response = await ApiDelivery.get('/students');
+            const students = Array.isArray(response.data)
+                ? response.data
+                : response.data?.data || [];
+            const studentProfile = students.find(
+                (student: any) => Number(student.user_id) === Number(userData.id)
+            ) || null;
+
+            return {
+                ...userData,
+                isStudent: Boolean(studentProfile) || userData.user_type === 'student',
+                studentProfile,
+                user_type: studentProfile ? 'student' : userData.user_type || 'none',
+                category_id: studentProfile?.category_id ?? userData.category_id,
+                document: userData.document || studentProfile?.document || '',
+                birth_date: userData.birth_date || studentProfile?.birth_date || '',
+                emergency_contact_name: userData.emergency_contact_name || studentProfile?.emergency_contact_name || '',
+                emergency_contact_phone: userData.emergency_contact_phone || studentProfile?.emergency_contact_phone || ''
+            };
+        } catch (profileError) {
+            console.warn('No se pudo verificar el perfil estudiantil:', profileError);
+            return {
+                ...userData,
+                isStudent: userData.isStudent === true || userData.user_type === 'student'
+            };
+        }
+    };
+
     const checkAuth = async () => {
         setLoading(true);
         // Busca el token guardado
@@ -57,33 +94,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             console.log('  Usuario:', userData ? 'Existe' : 'No existe');
 
             if (token && userData) {
-                // Sí hay sesión marca como autenticado
-                let hydratedUser = userData;
-                if (userData.role === 'user') {
-                    try {
-                        const response = await ApiDelivery.get('/students');
-                        const students = Array.isArray(response.data)
-                            ? response.data
-                            : response.data?.data || [];
-                        const studentProfile = students.find(
-                            (student: any) => Number(student.user_id) === Number(userData.id)
-                        ) || null;
-                        hydratedUser = {
-                            ...userData,
-                            isStudent: Boolean(studentProfile) || userData.user_type === 'student',
-                            studentProfile,
-                            user_type: studentProfile ? 'student' : userData.user_type || 'none',
-                            category_id: studentProfile?.category_id ?? userData.category_id,
-                            document: userData.document || studentProfile?.document || '',
-                            birth_date: userData.birth_date || studentProfile?.birth_date || '',
-                            emergency_contact_name: userData.emergency_contact_name || studentProfile?.emergency_contact_name || '',
-                            emergency_contact_phone: userData.emergency_contact_phone || studentProfile?.emergency_contact_phone || ''
-                        };
-                        await SaveUserLocalUseCase(hydratedUser);
-                    } catch (profileError) {
-                        console.warn('No se pudo verificar el perfil estudiantil:', profileError);
-                    }
-                }
+                const hydratedUser = await hydrateStudentProfile(userData);
+                await SaveUserLocalUseCase(hydratedUser);
                 setUser(hydratedUser);
                 setIsAuthenticated(true);
                 console.log('Sesion activa para:', hydratedUser.name);
@@ -149,14 +161,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     studentProfile: payload?.studentProfile || null,
                     session_token: token
                 };
-                await SaveUserLocalUseCase(userData);
-                console.log('Usuario guardado:', userData.name);
+                const hydratedUser = await hydrateStudentProfile(userData);
+                await SaveUserLocalUseCase(hydratedUser);
+                console.log('Usuario guardado:', hydratedUser.name);
 
-                setUser(userData);
+                setUser(hydratedUser);
                 setIsAuthenticated(true);
-                console.log('Login exitoso para:', userData.name);
+                console.log('Login exitoso para:', hydratedUser.name);
 
-                return { success: true, data: userData };
+                return { success: true, data: hydratedUser };
             }
 
             console.log('Login fallo:', response.message);

@@ -11,6 +11,7 @@ const jwt = require("jsonwebtoken");
 const keys = require("../config/keys");
 const db = require("../config/config");
 const Student = require("../models/student");
+const emailService = require("../services/emailService");
 
 // Exportación de métodos del controlador
 module.exports = {
@@ -541,7 +542,9 @@ module.exports = {
                 });
             }
         });
-    },    forgotPassword(req, res) {
+    },
+
+    forgotPassword(req, res) {
         const email = String(req.body?.email || '').trim().toLowerCase();
 
         if (!email) {
@@ -559,49 +562,51 @@ module.exports = {
             });
         }
 
+        const acceptedResponse = () => res.status(200).json({
+            success: true,
+            message: 'Si el correo está registrado y activo, recibirás un código de recuperación válido por 15 minutos.'
+        });
+
         User.findByEmail(email, (err, user) => {
             if (err) {
                 return res.status(500).json({
                     success: false,
-                    message: 'Error al consultar el usuario',
-                    error: err
+                    message: 'No se pudo procesar la solicitud. Inténtalo más tarde.'
                 });
             }
 
             if (!user || !user.id) {
-                return res.status(200).json({
-                    success: true,
-                    message: 'Si el correo está registrado, se generó un código de recuperación.',
-                    data: { email }
-                });
+                return acceptedResponse();
             }
 
             if (user.is_active === 0 || user.is_active === false) {
-                return res.status(403).json({
-                    success: false,
-                    message: 'Esta cuenta está desactivada. Contacta al administrador.'
-                });
+                return acceptedResponse();
             }
 
-            User.generateResetCode(email, user.id, (genErr, payload) => {
+            User.generateResetCode(email, user.id, async (genErr, payload) => {
                 if (genErr) {
                     return res.status(500).json({
                         success: false,
-                        message: 'No se pudo generar el código de recuperación'
+                        message: 'No se pudo procesar la solicitud. Inténtalo más tarde.'
                     });
                 }
 
-                console.log(`[Sporting] Código para ${email}: ${payload.code}`);
+                try {
+                    await emailService.sendPasswordResetCode(email, payload.code);
+                } catch (mailErr) {
+                    console.error('No se pudo enviar el correo de recuperación:', mailErr);
+                    return User.clearResetCode(email, (clearErr) => {
+                        if (clearErr) {
+                            console.error('No se pudo invalidar el código de recuperación:', clearErr);
+                        }
+                        return res.status(503).json({
+                            success: false,
+                            message: 'No se pudo enviar el correo de recuperación. Inténtalo más tarde.'
+                        });
+                    });
+                }
 
-                return res.status(200).json({
-                    success: true,
-                    message: 'Código generado. Válido por 15 minutos.',
-                    data: {
-                        email,
-                        recoveryCode: payload.code,
-                        expiresInMinutes: 15
-                    }
-                });
+                return acceptedResponse();
             });
         });
     },
@@ -627,9 +632,12 @@ module.exports = {
 
         User.verifyResetCode(email, code, (verifyErr, entry) => {
             if (verifyErr || !entry) {
-                return res.status(400).json({
+                const invalidCode = verifyErr?.code === 'INVALID_RESET_CODE';
+                return res.status(invalidCode ? 400 : 500).json({
                     success: false,
-                    message: verifyErr?.message || 'Código inválido o expirado'
+                    message: invalidCode
+                        ? verifyErr.message
+                        : 'No se pudo validar el código. Inténtalo más tarde.'
                 });
             }
 
@@ -642,12 +650,19 @@ module.exports = {
                     });
                 }
 
-                User.clearResetCode(email);
-
-                return res.status(200).json({
-                    success: true,
-                    message: 'Contraseña restablecida correctamente. Ya puedes iniciar sesión.',
-                    data: { email }
+                return User.clearResetCode(email, (clearErr) => {
+                    if (clearErr) {
+                        console.error('No se pudo eliminar el código de recuperación usado:', clearErr);
+                        return res.status(500).json({
+                            success: false,
+                            message: 'La contraseña se actualizó, pero no se pudo invalidar el código. Contacta al administrador.'
+                        });
+                    }
+                    return res.status(200).json({
+                        success: true,
+                        message: 'Contraseña restablecida correctamente. Ya puedes iniciar sesión.',
+                        data: { email }
+                    });
                 });
             });
         });
