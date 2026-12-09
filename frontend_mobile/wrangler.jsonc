@@ -2,6 +2,9 @@
   "name": "frontend-mob",
   "compatibility_date": "2026-11-18",
   "main": "worker/index.js",
+  "build": {
+    "command": "npm ci && npm run build:web"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS"
