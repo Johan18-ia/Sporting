@@ -8,20 +8,20 @@ describe('Gestión de estudiantes', () => {
   })
 
   it('HU - lista estudiantes y categorías', () => {
-    cy.get('.stu-grid .stu-card').should('have.length', 2)
-    cy.get('.stu-grid').should('contain.text', 'Ana Pérez')
+    cy.get('.stu-table tbody tr').should('have.length', 2)
+    cy.get('.stu-table').should('contain.text', 'Ana Pérez')
     cy.get('.stu-stats').should('contain.text', 'Categorías')
   })
 
   it('HU - filtra estudiantes por categoría', () => {
     cy.get('.stu-chips').contains('button', '2014').click()
-    cy.get('.stu-grid .stu-card').should('have.length', 1).and('contain.text', 'Ana Pérez')
-    cy.get('.stu-grid').should('not.contain.text', 'Luis Gómez')
+    cy.get('.stu-table tbody tr').should('have.length', 1).and('contain.text', 'Ana Pérez')
+    cy.get('.stu-table').should('not.contain.text', 'Luis Gómez')
   })
 
   it('HU - crea un estudiante con una categoría existente', () => {
     cy.intercept('POST', '**/api/students/create', { statusCode: 201, body: { success: true, data: { id: 43 } } }).as('createStudent')
-    cy.contains('button', '+ Nuevo Estudiante').click()
+    cy.contains('button', 'Nuevo estudiante').click()
     cy.get('.stu-form-card [name="name"]').type('Nuevo')
     cy.get('.stu-form-card [name="lastname"]').type('Deportista')
     cy.get('.stu-form-card [name="document"]').type('1001001099')

@@ -9,9 +9,9 @@ describe('Vistas públicas', () => {
     cy.intercept('GET', '**/api/products', { statusCode: 200, body: { success: true, data: [{ id: 1, nombre: 'Balón Sporting', descripcion: 'Balón de entrenamiento' }] } }).as('getProducts')
     cy.visit('/catalogo')
     cy.wait('@getProducts')
-    cy.contains('h1', '¡Forma tus campeones ahora!').should('be.visible')
-    cy.get('.public-catalog').should('contain.text', 'Catálogo')
-    cy.get('.catalog-card').should('be.visible')
+    cy.get('.ph-hero h1').should('contain.text', 'Forma tus campeones con Sporting')
+    cy.get('.ph-catalog').should('contain.text', 'Catálogo')
+    cy.get('.ph-product-card').should('be.visible')
     cy.get('.navbar').should('be.visible')
     cy.window().then((window) => {
       expect(window.localStorage.getItem('auth_token')).to.be.null

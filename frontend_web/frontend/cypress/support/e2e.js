@@ -61,3 +61,9 @@ Cypress.Commands.add('loginAsAdmin', () => cy.loginAs('admin'))
 Cypress.Commands.add('loginAsSeller', () => cy.loginAs('seller'))
 Cypress.Commands.add('loginAsUser', () => cy.loginAs('user'))
 Cypress.Commands.add('loginAsStudent', () => cy.loginAs('user'))
+
+afterEach(function () {
+  if (this.currentTest.state === 'passed') {
+    cy.screenshot()
+  }
+})
