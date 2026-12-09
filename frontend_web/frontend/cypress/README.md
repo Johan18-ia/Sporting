@@ -37,7 +37,7 @@ Para ejecutar un spec concreto:
 npx cypress run --spec "cypress/e2e/auth.cy.js"
 ```
 
-Las capturas de fallos se guardan en `cypress/screenshots` y los videos de ejecución en `cypress/videos`.
+Se guarda una captura de pantalla al finalizar cada prueba aprobada; Cypress también captura automáticamente los fallos. Las capturas se guardan en `cypress/screenshots` y los videos de cada spec en `cypress/videos`.
 
 ## Datos y limitaciones conocidas
 

@@ -2,6 +2,16 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
+## Pruebas Jest
+
+Ejecuta las pruebas de componentes web con cobertura desde esta carpeta:
+
+```bash
+npm test -- --coverage
+```
+
+El informe de la corrida y su trazabilidad están en [`../../docs/Informe_Pruebas_Jest_Web.md`](../../docs/Informe_Pruebas_Jest_Web.md).
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
