@@ -29,7 +29,11 @@ interface Tournament {
   status?: string;
   max_teams?: number;
   description?: string;
-  students?: any[];
+  tournament_date?: string;
+  start_time?: string;
+  end_time?: string;
+  location?: string;
+  teams?: TeamOption[];
 }
 
 interface Category {
@@ -63,6 +67,10 @@ export const TournamentsScreen = () => {
     name: '',
     category: '',
     slogan: '',
+    tournament_date: '',
+    start_time: '',
+    end_time: '',
+    location: '',
     teamIds: [] as number[]
   });
 
@@ -79,8 +87,10 @@ export const TournamentsScreen = () => {
       try {
         const teamsRes = await ApiDelivery.get('/teams');
         setTeams(normalizeArray(teamsRes.data));
-      } catch {
+      } catch (error) {
+        console.error('Error cargando equipos:', error);
         setTeams([]);
+        Alert.alert('Error', 'No se pudieron cargar los equipos');
       }
     } catch (error) {
       console.error('Error cargando torneos:', error);
@@ -96,7 +106,16 @@ export const TournamentsScreen = () => {
   }, [loadData]);
 
   const resetForm = () => {
-    setFormData({ name: '', category: '', slogan: '', teamIds: [] });
+    setFormData({
+      name: '',
+      category: '',
+      slogan: '',
+      tournament_date: '',
+      start_time: '',
+      end_time: '',
+      location: '',
+      teamIds: []
+    });
     setModalVisible(false);
   };
 
@@ -113,8 +132,19 @@ export const TournamentsScreen = () => {
   };
 
   const handleSubmit = async () => {
-    if (!formData.name.trim() || !formData.category) {
-      Alert.alert('Error', 'Nombre y categoría son requeridos');
+    if (
+      !formData.name.trim() ||
+      !formData.category ||
+      !formData.tournament_date ||
+      !formData.start_time ||
+      !formData.end_time ||
+      !formData.location.trim()
+    ) {
+      Alert.alert('Error', 'Nombre, categoría, fecha, horario y lugar son obligatorios');
+      return;
+    }
+    if (formData.end_time <= formData.start_time) {
+      Alert.alert('Error', 'La hora de finalización debe ser posterior a la hora de inicio');
       return;
     }
     if (formData.teamIds.length < MIN_TEAMS) {
@@ -130,8 +160,11 @@ export const TournamentsScreen = () => {
         name: formData.name.trim(),
         description: formData.slogan || '',
         id_category: Number(formData.category),
-        tournament_date: new Date().toISOString().slice(0, 10),
-        location: 'Academia Sporting',
+        tournament_date: formData.tournament_date,
+        start_time: formData.start_time,
+        end_time: formData.end_time,
+        location: formData.location.trim(),
+        team_ids: formData.teamIds,
         max_teams: formData.teamIds.length,
         status: 'Pendiente'
       });
@@ -158,6 +191,25 @@ export const TournamentsScreen = () => {
           } catch (error: any) {
             console.error('Error eliminando torneo:', error);
             Alert.alert('Error', error?.response?.data?.message || 'No se pudo eliminar');
+          }
+        }
+      }
+    ]);
+  };
+
+  const handleRemoveTeam = (tournament: Tournament, team: TeamOption) => {
+    Alert.alert('Quitar equipo', `¿Retirar "${team.name}" de "${tournament.name}"?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Quitar',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await ApiDelivery.delete(`/tournaments/${tournament.id}/teams/${team.id}`);
+            await loadData();
+          } catch (error: any) {
+            console.error('Error retirando equipo del torneo:', error);
+            Alert.alert('Error', error?.response?.data?.message || 'No se pudo retirar el equipo');
           }
         }
       }
@@ -226,6 +278,10 @@ export const TournamentsScreen = () => {
                   {item.category_year || item.category || 'Sin categoría'}
                   {item.max_teams ? ` · ${item.max_teams} equipos` : ''}
                 </Text>
+                <Text style={styles.cardMeta}>
+                  {item.tournament_date || 'Fecha sin definir'} · {item.start_time || '--:--'} - {item.end_time || '--:--'}
+                </Text>
+                <Text style={styles.cardMeta}>{item.location || 'Lugar sin definir'}</Text>
                 {!!item.description && (
                   <Text style={styles.cardSlogan} numberOfLines={2}>
                     "{item.description}"
@@ -240,6 +296,24 @@ export const TournamentsScreen = () => {
                 <Ionicons name="trash-outline" size={20} color="#c82333" />
               </TouchableOpacity>
             </View>
+            {(item.teams || []).length > 0 && (
+              <View style={styles.teamList}>
+                <Text style={styles.teamListTitle}>Equipos participantes</Text>
+                {item.teams?.map((team) => (
+                  <View key={team.id} style={styles.teamParticipant}>
+                    <Text style={styles.teamParticipantName}>{team.name}</Text>
+                    <TouchableOpacity
+                      onPress={() => handleRemoveTeam(item, team)}
+                      style={styles.removeTeamBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Quitar ${team.name} del torneo`}
+                    >
+                      <Ionicons name="close-circle-outline" size={20} color="#c82333" />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         )}
       />
@@ -292,6 +366,49 @@ export const TournamentsScreen = () => {
                 placeholderTextColor="#aaa"
                 value={formData.slogan}
                 onChangeText={(t) => setFormData((p) => ({ ...p, slogan: t }))}
+              />
+
+              <Text style={styles.label}>Fecha del torneo *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="AAAA-MM-DD"
+                placeholderTextColor="#aaa"
+                value={formData.tournament_date}
+                onChangeText={(t) => setFormData((p) => ({ ...p, tournament_date: t }))}
+                keyboardType="numbers-and-punctuation"
+                maxLength={10}
+              />
+
+              <Text style={styles.label}>Hora de inicio *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="HH:MM"
+                placeholderTextColor="#aaa"
+                value={formData.start_time}
+                onChangeText={(t) => setFormData((p) => ({ ...p, start_time: t }))}
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+              />
+
+              <Text style={styles.label}>Hora de finalización *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="HH:MM"
+                placeholderTextColor="#aaa"
+                value={formData.end_time}
+                onChangeText={(t) => setFormData((p) => ({ ...p, end_time: t }))}
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+              />
+
+              <Text style={styles.label}>Lugar del torneo *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Cancha o dirección"
+                placeholderTextColor="#aaa"
+                value={formData.location}
+                onChangeText={(t) => setFormData((p) => ({ ...p, location: t }))}
+                maxLength={150}
               />
 
               <View style={styles.selectHeader}>
@@ -414,6 +531,21 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     marginTop: 4
   },
+  teamList: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(139,0,0,0.08)',
+    marginTop: 12,
+    paddingTop: 10
+  },
+  teamListTitle: { fontSize: 12, fontWeight: '700', color: '#8a7a7a', marginBottom: 6 },
+  teamParticipant: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6
+  },
+  teamParticipantName: { flex: 1, fontSize: 13, color: '#3a2a2a' },
+  removeTeamBtn: { padding: 4 },
   status: { fontSize: 12, fontWeight: '700', color: '#0ea371', marginTop: 6 },
   actionBtn: { padding: 6 },
   empty: { alignItems: 'center', paddingTop: 60 },

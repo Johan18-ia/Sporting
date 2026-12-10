@@ -44,11 +44,20 @@ router.get(
         }
 
         const sql = `
-            SELECT DISTINCT t.*
+            SELECT t.*, c.category_year,
+                   participating.team_names AS my_teams
             FROM tournaments t
-            JOIN tournament_teams tt ON tt.tournament_id = t.id
-            JOIN team_members tm ON tm.team_id = tt.team_id
-            WHERE tm.student_id = ? AND tm.is_active = 1
+            LEFT JOIN categories c ON c.id = t.id_category
+            INNER JOIN (
+                SELECT tt.tournament_id,
+                       GROUP_CONCAT(DISTINCT team.name ORDER BY team.name SEPARATOR ', ') AS team_names
+                FROM tournament_teams tt
+                INNER JOIN teams team ON team.id = tt.team_id
+                INNER JOIN team_members tm ON tm.team_id = team.id
+                WHERE tm.student_id = ? AND tm.is_active = 1
+                GROUP BY tt.tournament_id
+            ) participating ON participating.tournament_id = t.id
+            ORDER BY t.tournament_date, t.id DESC
         `;
 
         require('../config/config').query(sql, [studentId], (err, rows) => {

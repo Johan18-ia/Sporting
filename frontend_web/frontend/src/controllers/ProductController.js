@@ -11,7 +11,7 @@ class ProductController {
       } else {
         onError(result.error)
       }
-    } catch (error) {
+    } catch {
       onError('Error al cargar productos')
     }
   }
@@ -34,8 +34,31 @@ class ProductController {
       } else {
         onError(result.error)
       }
-    } catch (error) {
+    } catch {
       onError('Error al crear producto')
+    }
+  }
+
+  static async updateProduct(id, productData, onSuccess, onError) {
+    try {
+      if (!AuthController.hasAnyRole(['admin', 'seller'])) {
+        onError('No tiene permisos para actualizar productos')
+        return
+      }
+
+      if (!productData.nombre || productData.precio === undefined) {
+        onError('Nombre y precio son requeridos')
+        return
+      }
+
+      const result = await ProductModel.updateProduct(id, productData)
+      if (result.success) {
+        onSuccess(result.data)
+      } else {
+        onError(result.error)
+      }
+    } catch {
+      onError('Error al actualizar producto')
     }
   }
 
@@ -52,7 +75,7 @@ class ProductController {
       } else {
         onError(result.error)
       }
-    } catch (error) {
+    } catch {
       onError('Error al eliminar producto')
     }
   }

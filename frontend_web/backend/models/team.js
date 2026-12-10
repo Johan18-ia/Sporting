@@ -2,12 +2,67 @@ const db = require('../config/config');
 
 const Team = {};
 
+const normalizeStudentIds = (ids) => [...new Set((Array.isArray(ids) ? ids : []).map(Number))];
+
+const insertMembers = (connection, teamId, studentIds, callback) => {
+    if (studentIds.length === 0) return callback(null);
+
+    const placeholders = studentIds.map(() => '(?, ?, 1)').join(', ');
+    const values = studentIds.flatMap((studentId) => [teamId, studentId]);
+    connection.query(
+        `INSERT INTO team_members (team_id, student_id, is_active) VALUES ${placeholders}`,
+        values,
+        callback
+    );
+};
+
+const withTransaction = (work, callback) => {
+    db.getConnection((connectionError, connection) => {
+        if (connectionError) return callback(connectionError, null);
+
+        connection.beginTransaction((beginError) => {
+            if (beginError) {
+                connection.release();
+                return callback(beginError, null);
+            }
+
+            work(connection, (workError, data) => {
+                if (workError) {
+                    return connection.rollback(() => {
+                        connection.release();
+                        callback(workError, null);
+                    });
+                }
+
+                connection.commit((commitError) => {
+                    if (commitError) {
+                        return connection.rollback(() => {
+                            connection.release();
+                            callback(commitError, null);
+                        });
+                    }
+
+                    connection.release();
+                    callback(null, data);
+                });
+            });
+        });
+    });
+};
+
 Team.findAll = (callback) => {
     const sql = `
-        SELECT t.*, c.category_year AS category_name, u.name AS coach_name, u.lastname AS coach_lastname
+        SELECT t.*, c.category_year AS category_name, u.name AS coach_name, u.lastname AS coach_lastname,
+               COALESCE(m.student_ids, '') AS student_ids
         FROM teams t
         LEFT JOIN categories c ON c.id = t.category_id
         LEFT JOIN users u ON u.id = t.coach_id
+        LEFT JOIN (
+            SELECT team_id, GROUP_CONCAT(DISTINCT student_id ORDER BY student_id) AS student_ids
+            FROM team_members
+            WHERE is_active = 1
+            GROUP BY team_id
+        ) m ON m.team_id = t.id
         ORDER BY t.id DESC
     `;
     db.query(sql, (err, rows) => callback(err, err ? null : rows));
@@ -41,21 +96,28 @@ Team.findMembers = (teamId, callback) => {
 
 Team.create = (team, callback) => {
     const sql = `
-        INSERT INTO teams (name, category_id, coach_id, logo, description, is_active, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
+        INSERT INTO teams (name, category_id, coach_id, logo, description, is_active)
+        VALUES (?, ?, ?, ?, ?, ?)
     `;
 
-    db.query(sql, [
-        team.name,
-        team.category_id || null,
-        team.coach_id || null,
-        team.logo || null,
-        team.description || null,
-        team.is_active !== undefined ? team.is_active : 1
-    ], (err, res) => {
-        if (err) return callback(err, null);
-        callback(null, { id: res.insertId, ...team });
-    });
+    withTransaction((connection, done) => {
+        connection.query(sql, [
+            team.name,
+            team.category_id || null,
+            team.coach_id || null,
+            team.logo || null,
+            team.description || null,
+            team.is_active !== undefined ? team.is_active : 1
+        ], (err, res) => {
+            if (err) return done(err, null);
+
+            const studentIds = normalizeStudentIds(team.studentIds);
+            insertMembers(connection, res.insertId, studentIds, (memberError) => {
+                if (memberError) return done(memberError, null);
+                done(null, { id: res.insertId, ...team, studentIds });
+            });
+        });
+    }, callback);
 };
 
 Team.update = (team, callback) => {
@@ -65,18 +127,29 @@ Team.update = (team, callback) => {
         WHERE id = ?
     `;
 
-    db.query(sql, [
-        team.name,
-        team.category_id || null,
-        team.coach_id || null,
-        team.logo || null,
-        team.description || null,
-        team.is_active !== undefined ? team.is_active : 1,
-        team.id
-    ], (err, res) => {
-        if (err) return callback(err, null);
-        callback(null, { id: team.id, ...team });
-    });
+    withTransaction((connection, done) => {
+        connection.query(sql, [
+            team.name,
+            team.category_id || null,
+            team.coach_id || null,
+            team.logo || null,
+            team.description || null,
+            team.is_active !== undefined ? team.is_active : 1,
+            team.id
+        ], (err) => {
+            if (err) return done(err, null);
+
+            connection.query('DELETE FROM team_members WHERE team_id = ?', [team.id], (deleteError) => {
+                if (deleteError) return done(deleteError, null);
+
+                const studentIds = normalizeStudentIds(team.studentIds);
+                insertMembers(connection, team.id, studentIds, (memberError) => {
+                    if (memberError) return done(memberError, null);
+                    done(null, { id: team.id, ...team, studentIds });
+                });
+            });
+        });
+    }, callback);
 };
 
 Team.delete = (id, callback) => {

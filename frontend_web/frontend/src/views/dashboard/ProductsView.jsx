@@ -9,10 +9,11 @@ import { getFieldError } from '../../utils/validators'
 
 const ProductsView = () => {
   const [products, setProducts] = useState([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [message, setMessage] = useState(null)
   const [showForm, setShowForm] = useState(false)
+  const [editingProduct, setEditingProduct] = useState(null)
   const [filterCat, setFilterCat] = useState('')
   const [formData, setFormData] = useState({
     nombre: '',
@@ -24,7 +25,6 @@ const ProductsView = () => {
   })
 
   const loadProducts = () => {
-    setLoading(true)
     ProductController.getAllProducts(
       (data) => {
         setProducts(data)
@@ -59,6 +59,37 @@ const ProductsView = () => {
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
+  const openNewProductForm = () => {
+    setEditingProduct(null)
+    setFormData({
+      nombre: '',
+      descripcion: '',
+      precio: '',
+      stock: '',
+      categoria: '',
+      imagen: ''
+    })
+    setShowForm(true)
+  }
+
+  const closeForm = () => {
+    setEditingProduct(null)
+    setShowForm(false)
+  }
+
+  const openEditProductForm = (product) => {
+    setEditingProduct(product)
+    setFormData({
+      nombre: product.nombre || '',
+      descripcion: product.descripcion || '',
+      precio: String(product.precio ?? ''),
+      stock: String(product.stock ?? ''),
+      categoria: product.categoria || '',
+      imagen: product.imagen || ''
+    })
+    setShowForm(true)
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     const fieldErrors = [
@@ -81,29 +112,46 @@ const ProductsView = () => {
       imagen: formData.imagen || ''
     }
 
-    ProductController.createProduct(
-      productData,
-      () => {
-        setMessage({ type: 'success', text: 'Producto creado exitosamente' })
-        setShowForm(false)
-        setFormData({
-          nombre: '',
-          descripcion: '',
-          precio: '',
-          stock: '',
-          categoria: '',
-          imagen: ''
-        })
-        loadProducts()
-        setLoading(false)
-        setTimeout(() => setMessage(null), 3000)
-      },
-      (err) => {
-        setMessage({ type: 'error', text: err })
-        setLoading(false)
-        setTimeout(() => setMessage(null), 3000)
-      }
-    )
+    const onSuccess = () => {
+      setMessage({
+        type: 'success',
+        text: editingProduct ? 'Producto actualizado exitosamente' : 'Producto creado exitosamente'
+      })
+      setShowForm(false)
+      setEditingProduct(null)
+      setFormData({
+        nombre: '',
+        descripcion: '',
+        precio: '',
+        stock: '',
+        categoria: '',
+        imagen: ''
+      })
+      loadProducts()
+      setLoading(false)
+      setTimeout(() => setMessage(null), 3000)
+    }
+
+    const onError = (err) => {
+      setMessage({ type: 'error', text: err })
+      setLoading(false)
+      setTimeout(() => setMessage(null), 3000)
+    }
+
+    if (editingProduct) {
+      await ProductController.updateProduct(
+        editingProduct.id,
+        productData,
+        onSuccess,
+        onError
+      )
+    } else {
+      await ProductController.createProduct(
+        productData,
+        onSuccess,
+        onError
+      )
+    }
   }
 
   const handleDelete = (id, nombre) => {
@@ -130,17 +178,7 @@ const ProductsView = () => {
         description="Catálogo de la tienda Sporting Club"
         actions={
           <Button
-            onClick={() => {
-              setFormData({
-                nombre: '',
-                descripcion: '',
-                precio: '',
-                stock: '',
-                categoria: '',
-                imagen: ''
-              })
-              setShowForm(!showForm)
-            }}
+            onClick={() => (showForm ? closeForm() : openNewProductForm())}
           >
             {showForm ? '✕ Cancelar' : '+ Nuevo Producto'}
           </Button>
@@ -157,7 +195,7 @@ const ProductsView = () => {
 
       {showForm && (
         <div className="prod-form-card">
-          <h3 className="prod-form-title">Nuevo producto</h3>
+          <h3 className="prod-form-title">{editingProduct ? 'Editar producto' : 'Nuevo producto'}</h3>
           <form onSubmit={handleSubmit}>
             <div className="prod-form-grid">
               <div className="ui-field">
@@ -202,7 +240,7 @@ const ProductsView = () => {
               </div>
             </div>
             <Button type="submit" disabled={loading}>
-              {loading ? 'Guardando...' : 'Guardar Producto'}
+              {loading ? 'Guardando...' : editingProduct ? 'Guardar Cambios' : 'Guardar Producto'}
             </Button>
           </form>
         </div>
@@ -260,13 +298,22 @@ const ProductsView = () => {
                     Stock: {p.stock || 0}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="prod-card-delete"
-                  onClick={() => handleDelete(p.id, p.nombre)}
-                >
-                  Eliminar
-                </button>
+                <div className="prod-card-actions">
+                  <button
+                    type="button"
+                    className="prod-card-edit"
+                    onClick={() => openEditProductForm(p)}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    className="prod-card-delete"
+                    onClick={() => handleDelete(p.id, p.nombre)}
+                  >
+                    Eliminar
+                  </button>
+                </div>
               </div>
             </article>
           ))}
