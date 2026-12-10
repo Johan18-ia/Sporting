@@ -5,6 +5,17 @@
   max-width: none;
 }
 
+.rep-detail-backbar {
+  position: sticky;
+  top: calc(var(--topbar-height, 64px) + 8px);
+  z-index: 25;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 0;
+  margin-bottom: 8px;
+  background: #f6f7f9;
+}
+
 .rep-list-panel {
   background: #4a0e0e;
   border-radius: 18px;

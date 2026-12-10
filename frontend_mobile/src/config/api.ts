@@ -1,21 +1,16 @@
 // Endpoints y configuración base para llamadas al backend
 // src/config/api.ts
 
-import { Platform } from 'react-native';
+const DEFAULT_API_URL = 'https://nube-de-sporty.onrender.com/api';
+
 const getBaseUrl = () => {
-    const manualUrl = process.env.EXPO_PUBLIC_API_URL;
-    if (manualUrl) return manualUrl.replace(/\/$/, '');
-
-    if (Platform.OS === 'android') {
-        return 'https://10.1.202.161:3000/api';
-    }
-
-    return 'https://localhost:3000/api';
+    const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+    return (configuredUrl || DEFAULT_API_URL).replace(/\/+$/, '');
 };
 // Endpoints
 export const API_CONFIG = {
     BASE_URL: getBaseUrl(),
-    TIMEOUT: 10000,
+    TIMEOUT: 60000,
     ENDPOINTS: {
         // AUTH
         LOGIN: '/users/login',

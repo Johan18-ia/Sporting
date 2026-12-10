@@ -84,6 +84,48 @@ const StudentDashboardView = ({ activeTab = 'dashboard' }) => {
     const [myTournaments, setMyTournaments] = useState([]);
     const [mySchedules, setMySchedules] = useState([]);
 
+    useEffect(() => {
+        const fetchStudentData = async () => {
+            setLoading(true);
+            setError(null);
+            try {
+                const tournamentsResult = await TournamentModel.getMyTournaments();
+                if (!tournamentsResult.success) {
+                    throw new Error(tournamentsResult.message || 'No se pudieron cargar tus torneos');
+                }
+                setMyTournaments(Array.isArray(tournamentsResult.data) ? tournamentsResult.data : []);
+
+                const schedulesResult = await ScheduleModel.getAllSchedules();
+                if (schedulesResult.success) {
+                    const matchesCategory = (schedule) => {
+                        if (!schedule) return false;
+                        const scheduleCategory = schedule.id_category ?? schedule.category_id ?? schedule.categoryId;
+                        const currentCategory = currentUser?.category_id ?? currentUser?.categoryId;
+
+                        if (scheduleCategory !== undefined && currentCategory !== undefined) {
+                            return Number(scheduleCategory) === Number(currentCategory);
+                        }
+
+                        return true;
+                    };
+                    const userSchedules = (Array.isArray(schedulesResult.data) ? schedulesResult.data : []).filter(
+                        (schedule) => matchesCategory(schedule)
+                    );
+                    setMySchedules(userSchedules);
+                }
+            } catch (err) {
+                setError(err.message || 'No se pudieron cargar los datos del estudiante');
+                console.error(err);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        if (currentUser) {
+            fetchStudentData();
+        }
+    }, [currentUser]);
+
     if (!currentUser) {
         return (
             <div>
@@ -99,69 +141,6 @@ const StudentDashboardView = ({ activeTab = 'dashboard' }) => {
             </div>
         );
     }
-
-    const normalizeStudentId = (value) => Number(value ?? 0);
-
-    const isCurrentStudentInTournament = (tournament) => {
-        if (!tournament) return false;
-        const students = Array.isArray(tournament.students) ? tournament.students : [];
-        const currentId = normalizeStudentId(currentUser?.id);
-
-        return students.some((student) => {
-            const studentId = normalizeStudentId(student?.id ?? student?.user_id ?? student?.student_id);
-            const sameName = (
-                student?.name === currentUser?.name &&
-                student?.lastname === currentUser?.lastname
-            );
-
-            return studentId === currentId || sameName;
-        });
-    };
-
-    const matchesCategory = (schedule) => {
-        if (!schedule) return false;
-        const scheduleCategory = schedule.id_category ?? schedule.category_id ?? schedule.categoryId;
-        const currentCategory = currentUser?.category_id ?? currentUser?.categoryId;
-
-        if (scheduleCategory !== undefined && currentCategory !== undefined) {
-            return Number(scheduleCategory) === Number(currentCategory);
-        }
-
-        return true;
-    };
-
-    useEffect(() => {
-        const fetchStudentData = async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                const tournamentsResult = await TournamentModel.getAllTournaments();
-                if (tournamentsResult.success) {
-                    const userTournaments = (Array.isArray(tournamentsResult.data) ? tournamentsResult.data : []).filter(
-                        (tournament) => isCurrentStudentInTournament(tournament)
-                    );
-                    setMyTournaments(userTournaments);
-                }
-
-                const schedulesResult = await ScheduleModel.getAllSchedules();
-                if (schedulesResult.success) {
-                    const userSchedules = (Array.isArray(schedulesResult.data) ? schedulesResult.data : []).filter(
-                        (schedule) => matchesCategory(schedule)
-                    );
-                    setMySchedules(userSchedules);
-                }
-            } catch (err) {
-                setError('No se pudieron cargar los datos del estudiante');
-                console.error(err);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        if (currentUser) {
-            fetchStudentData();
-        }
-    }, [currentUser]);
 
     const activeTournaments = myTournaments.filter((t) => (t.status || 'Activo') === 'Activo').length;
     const orderedSchedules = [...mySchedules].sort((a, b) => {
@@ -349,10 +328,10 @@ const StudentDashboardView = ({ activeTab = 'dashboard' }) => {
                     {myTournaments.length === 0 ? (
                         <div style={{ display: 'grid', gap: '8px' }}>
                             <p style={{ color: 'var(--sporting-text-muted)', fontStyle: 'italic', fontSize: '13.5px', margin: 0 }}>
-                                No estás inscrito en ningún torneo actualmente.
+                                Ningún equipo al que perteneces está inscrito en un torneo actualmente.
                             </p>
                             <span style={{ color: 'var(--sporting-text-muted)', fontSize: '12.5px' }}>
-                                Puedes inscribirte desde la sección de torneos del administrador o desde un torneo disponible.
+                                Cuando inscriban a uno de tus equipos, el torneo aparecerá aquí.
                             </span>
                         </div>
                     ) : (
@@ -365,7 +344,11 @@ const StudentDashboardView = ({ activeTab = 'dashboard' }) => {
                                     <div>
                                         <strong style={{ color: 'var(--sporting-text)' }}>{tournament.name}</strong>
                                         <div style={{ fontSize: '12.5px', color: 'var(--sporting-text-muted)' }}>
-                                            Categoría: {tournament.category || 'N/A'} · Participantes: {(tournament.students || []).length}
+                                            Categoría: {tournament.category_year || tournament.category || 'N/A'}
+                                            {' · '}Equipo(s): {tournament.my_teams || 'Sin nombre'}
+                                            {' · '}Fecha: {tournament.tournament_date || 'Sin definir'}
+                                            {' · '}{tournament.start_time || '--:--'} - {tournament.end_time || '--:--'}
+                                            {' · '}{tournament.location || 'Lugar por definir'}
                                         </div>
                                     </div>
                                     <span className="badge-sporting badge-sporting-admin">

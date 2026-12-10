@@ -37,6 +37,7 @@ const API_CONFIG = {
         PRODUCTS: '/products',
         PRODUCT_BY_ID: '/products/:id',
         PRODUCT_CREATE: '/products/create',
+        PRODUCT_UPDATE: '/products',
         PRODUCT_DELETE: '/products/delete/:id',
 
         // ============================================
@@ -60,7 +61,21 @@ const API_CONFIG = {
         // ============================================
         TOURNAMENTS: '/tournaments',
         TOURNAMENT_CREATE: '/tournaments/create',
+        TOURNAMENT_DELETE: '/tournaments/:id',
+        TOURNAMENT_TEAM_REGISTER: '/tournaments/:id/teams',
+        TOURNAMENT_TEAM_REMOVE: '/tournaments/:id/teams/:teamId',
         TOURNAMENT_GENERATE_TEAMS: '/tournaments/generate-teams',
+
+        // ============================================
+        // TEAMS
+        // ============================================
+        TEAMS: '/teams',
+        TEAM_BY_ID: '/teams/:id',
+
+        // ============================================
+        // STUDENT DASHBOARD
+        // ============================================
+        STUDENT_MY_TOURNAMENTS: '/students/me/tournaments',
 
         FORGOT_PASSWORD: '/users/forgot-password',
         RESET_PASSWORD: '/users/reset-password',

@@ -1,133 +1,118 @@
 // src/models/TeamModel.js
-const STORAGE_KEY = 'sporting_teams_local'
-const MIN_MEMBERS = 4
-const MAX_NAME_LENGTH = 100
-const MAX_DESCRIPTION_LENGTH = 500
+import httpService from '../services/httpService'
+import API_CONFIG from '../config/api'
 
-const normalizeText = (value, maxLength, allowEmpty = false) => {
-    if (typeof value !== 'string') return null
+const LEGACY_STORAGE_KEY = 'sporting_teams_local'
 
-    const normalized = value.trim()
-    if (
-        (!allowEmpty && !normalized) ||
-        normalized.length > maxLength ||
-        /[\u0000-\u001F\u007F<>]/.test(normalized)
-    ) {
-        return null
-    }
-
-    return normalized
-}
-
-const normalizeStudentIds = (value) => {
-    if (!Array.isArray(value)) return null
-
-    const ids = value.map((id) => typeof id === 'number' || typeof id === 'string' ? Number(id) : NaN)
-    if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) return null
-
-    return [...new Set(ids)]
-}
-
-const normalizeTeamFields = ({ name, description = '', studentIds }) => {
-    const normalizedName = normalizeText(name, MAX_NAME_LENGTH)
-    const normalizedDescription = normalizeText(description, MAX_DESCRIPTION_LENGTH, true)
-    const normalizedStudentIds = normalizeStudentIds(studentIds)
-
-    if (normalizedName === null || normalizedDescription === null || !normalizedStudentIds ||
-        normalizedStudentIds.length < MIN_MEMBERS) {
-        return null
-    }
+const normalizeTeam = (team) => {
+    const rawStudentIds = Array.isArray(team.studentIds)
+        ? team.studentIds
+        : String(team.student_ids || '').split(',').filter(Boolean)
 
     return {
-        name: normalizedName,
-        description: normalizedDescription,
-        studentIds: normalizedStudentIds
+        ...team,
+        id: Number(team.id),
+        studentIds: rawStudentIds.map(Number)
     }
 }
 
-const normalizeStoredTeam = (team) => {
-    if (!team || typeof team !== 'object' || Array.isArray(team)) return null
+const migrateLegacyTeams = async (serverTeams) => {
+    const raw = localStorage.getItem(LEGACY_STORAGE_KEY)
+    if (!raw) return serverTeams
 
-    const fields = normalizeTeamFields(team)
-    if (
-        !fields ||
-        !Number.isSafeInteger(team.id) ||
-        team.id <= 0 ||
-        typeof team.created_at !== 'string' ||
-        Number.isNaN(Date.parse(team.created_at))
-    ) {
-        return null
-    }
-
-    return {
-        id: team.id,
-        ...fields,
-        created_at: team.created_at
-    }
-}
-
-const readAll = () => {
+    let legacyTeams
     try {
-        const raw = localStorage.getItem(STORAGE_KEY)
-        const teams = raw ? JSON.parse(raw) : []
-        return Array.isArray(teams)
-            ? teams.map(normalizeStoredTeam).filter((team) => team !== null)
-            : []
+        legacyTeams = JSON.parse(raw)
     } catch {
-        return []
+        throw new Error('No se pudieron leer los equipos locales antiguos; sus datos siguen guardados en este navegador')
     }
-}
 
-const writeAll = (teams) => {
-    localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(teams.map(normalizeStoredTeam).filter((team) => team !== null))
+    if (!Array.isArray(legacyTeams)) {
+        throw new Error('Los equipos locales antiguos tienen un formato inválido; sus datos siguen guardados')
+    }
+    if (legacyTeams.length === 0) {
+        localStorage.removeItem(LEGACY_STORAGE_KEY)
+        return serverTeams
+    }
+
+    const studentsResponse = await httpService.get(API_CONFIG.ENDPOINTS.STUDENTS, true)
+    const students = Array.isArray(studentsResponse?.data) ? studentsResponse.data : []
+    const userIdByProfileId = new Map(
+        students.map((student) => [Number(student.id), Number(student.user_id)])
     )
+    const migratedTeams = [...serverTeams]
+
+    for (const legacyTeam of legacyTeams) {
+        if (!legacyTeam?.name || !Array.isArray(legacyTeam.studentIds)) {
+            throw new Error('Un equipo local antiguo tiene datos incompletos; sus datos siguen guardados')
+        }
+        if (migratedTeams.some((team) => team.name === legacyTeam.name)) continue
+
+        const studentIds = [...new Set(legacyTeam.studentIds
+            .map((id) => userIdByProfileId.get(Number(id)))
+            .filter((id) => Number.isSafeInteger(id) && id > 0))]
+
+        if (studentIds.length < 4) {
+            throw new Error(`No se pudieron vincular al menos 4 integrantes de "${legacyTeam.name}"; sus datos siguen guardados`)
+        }
+
+        const response = await httpService.post(API_CONFIG.ENDPOINTS.TEAMS, {
+            name: legacyTeam.name,
+            description: legacyTeam.description || '',
+            studentIds
+        }, true)
+        migratedTeams.push(normalizeTeam(response.data || response))
+    }
+
+    localStorage.removeItem(LEGACY_STORAGE_KEY)
+    return migratedTeams
 }
 
 const TeamModel = {
     async getAllTeams() {
-        return {
-            success: true,
-            data: readAll()
+        let teams
+        try {
+            const response = await httpService.get(API_CONFIG.ENDPOINTS.TEAMS, true)
+            teams = Array.isArray(response?.data) ? response.data.map(normalizeTeam) : []
+        } catch (error) {
+            return { success: false, data: [], error: error.message || 'Error al cargar equipos' }
+        }
+
+        try {
+            const migratedTeams = await migrateLegacyTeams(teams)
+            return { success: true, data: migratedTeams }
+        } catch (error) {
+            return { success: false, data: teams, error: error.message || 'Error al migrar equipos antiguos' }
         }
     },
 
     async createTeam(input) {
-        const fields = normalizeTeamFields(input || {})
-        if (!fields) {
-            return { success: false, message: 'Revisa el nombre, la descripción y que el equipo tenga mínimo 4 estudiantes' }
+        try {
+            const response = await httpService.post(API_CONFIG.ENDPOINTS.TEAMS, input, true)
+            return { success: true, data: normalizeTeam(response.data || response) }
+        } catch (error) {
+            return { success: false, message: error.message || 'Error al crear el equipo' }
         }
-        const teams = readAll()
-        const newTeam = {
-            id: Date.now(),
-            ...fields,
-            created_at: new Date().toISOString()
-        }
-        teams.push(newTeam)
-        writeAll(teams)
-        return { success: true, data: newTeam }
     },
 
     async updateTeam(id, input) {
-        const fields = normalizeTeamFields(input || {})
-        if (!fields) {
-            return { success: false, message: 'Revisa el nombre, la descripción y que el equipo tenga mínimo 4 estudiantes' }
+        try {
+            const endpoint = API_CONFIG.ENDPOINTS.TEAM_BY_ID.replace(':id', id)
+            const response = await httpService.put(endpoint, { ...input, id }, true)
+            return { success: true, data: normalizeTeam(response.data || response) }
+        } catch (error) {
+            return { success: false, message: error.message || 'Error al actualizar el equipo' }
         }
-        const teams = readAll()
-        const index = teams.findIndex(t => t.id === id)
-        if (index === -1) {
-            return { success: false, message: 'Equipo no encontrado' }
-        }
-        teams[index] = { ...teams[index], ...fields }
-        writeAll(teams)
-        return { success: true, data: teams[index] }
     },
 
     async deleteTeam(id) {
-        const teams = readAll().filter(t => t.id !== id)
-        writeAll(teams)
-        return { success: true }
+        try {
+            const endpoint = API_CONFIG.ENDPOINTS.TEAM_BY_ID.replace(':id', id)
+            await httpService.delete(endpoint, true)
+            return { success: true }
+        } catch (error) {
+            return { success: false, message: error.message || 'Error al eliminar el equipo' }
+        }
     }
 }
 

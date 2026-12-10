@@ -35,11 +35,18 @@ module.exports = {
 
     createTeam(req, res) {
         const team = req.body;
-        if (!team.name) {
-            return res.status(400).json({ success: false, message: 'El nombre del equipo es obligatorio' });
+        const studentIds = Array.isArray(team.studentIds)
+            ? [...new Set(team.studentIds.map(Number))]
+            : [];
+        if (!team.name?.trim() || studentIds.length < 4 ||
+            studentIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+            return res.status(400).json({
+                success: false,
+                message: 'El nombre y al menos 4 estudiantes válidos son obligatorios'
+            });
         }
 
-        Team.create(team, (err, data) => {
+        Team.create({ ...team, studentIds }, (err, data) => {
             if (err) {
                 if (err.code === 'ER_DUP_ENTRY') {
                     return res.status(409).json({ success: false, message: 'Ya existe un equipo con ese nombre' });
@@ -51,12 +58,20 @@ module.exports = {
     },
 
     updateTeam(req, res) {
-        const team = req.body;
-        if (!team.id) {
-            return res.status(400).json({ success: false, message: 'El ID del equipo es obligatorio' });
+        const team = { ...req.body, id: Number(req.params.id) };
+        const studentIds = Array.isArray(team.studentIds)
+            ? [...new Set(team.studentIds.map(Number))]
+            : [];
+        if (!Number.isSafeInteger(team.id) || team.id <= 0 || !team.name?.trim() ||
+            studentIds.length < 4 ||
+            studentIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+            return res.status(400).json({
+                success: false,
+                message: 'El ID, el nombre y al menos 4 estudiantes válidos son obligatorios'
+            });
         }
 
-        Team.update(team, (err, data) => {
+        Team.update({ ...team, studentIds }, (err, data) => {
             if (err) {
                 return res.status(500).json({ success: false, message: 'Error actualizando equipo', error: err });
             }
