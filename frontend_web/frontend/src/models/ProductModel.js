@@ -35,6 +35,20 @@ class ProductModel {
     }
   }
 
+  static async updateProduct(id, productData) {
+    try {
+      const response = await httpService.put(
+        API_CONFIG.ENDPOINTS.PRODUCT_UPDATE,
+        { ...productData, id },
+        true
+      )
+
+      return { success: true, data: response.data || response }
+    } catch (error) {
+      return { success: false, error: error.message || 'Error al actualizar producto' }
+    }
+  }
+
   static async deleteProduct(id) {
     try {
       const endpoint = API_CONFIG.ENDPOINTS.PRODUCT_DELETE.replace(':id', id)

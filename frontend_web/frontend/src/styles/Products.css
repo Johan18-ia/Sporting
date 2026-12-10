@@ -188,18 +188,35 @@
   color: #a90202;
 }
 
-.prod-card-delete {
+.prod-card-actions {
+  display: flex;
+  gap: 8px;
   margin-top: 10px;
-  width: 100%;
+}
+
+.prod-card-edit,
+.prod-card-delete {
+  flex: 1;
   padding: 9px 12px;
   border-radius: 10px;
   border: 1px solid rgba(139, 0, 0, 0.15);
-  background: rgba(139, 0, 0, 0.04);
   color: #8b0000;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s ease;
+}
+
+.prod-card-edit {
+  background: #fff;
+}
+
+.prod-card-delete {
+  background: rgba(139, 0, 0, 0.04);
+}
+
+.prod-card-edit:hover {
+  background: rgba(139, 0, 0, 0.06);
 }
 
 .prod-card-delete:hover {

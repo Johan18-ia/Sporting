@@ -14,6 +14,7 @@ import {
   IconUsers, IconGraduate, IconTag, IconClock,
   IconTrophy, IconBag, IconShield
 } from '../layouts/NavIcons'
+import { downloadReportExcel } from '../../utils/exportReportExcel'
 import '../../styles/Reports.css'
 
 const REPORTS = [
@@ -25,40 +26,6 @@ const REPORTS = [
   { id: 'products', label: 'Productos', color: '#A0522D', icon: IconBag, fetcher: () => ProductModel.getAllProducts() },
   { id: 'teams', label: 'Equipos', color: '#6B2D2D', icon: IconShield, fetcher: () => TeamModel.getAllTeams() }
 ]
-
-const arrayToCSV = (data) => {
-  if (!data || data.length === 0) return ''
-  const headers = Array.from(
-    data.reduce((set, row) => {
-      Object.keys(row || {}).forEach((key) => set.add(key))
-      return set
-    }, new Set())
-  )
-  const escapeCell = (value) => {
-    if (value === null || value === undefined) return ''
-    const str = typeof value === 'object' ? JSON.stringify(value) : String(value)
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`
-    }
-    return str
-  }
-  const headerRow = headers.map(escapeCell).join(',')
-  const dataRows = data.map((row) => headers.map((h) => escapeCell(row[h])).join(','))
-  return [headerRow, ...dataRows].join('\n')
-}
-
-const downloadCSV = (data, filename) => {
-  const csv = arrayToCSV(data)
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
-}
 
 const todayStamp = () => new Date().toISOString().slice(0, 10)
 
@@ -107,19 +74,25 @@ const ReportsView = () => {
           setTimeout(() => setMessage(null), 3500)
           return
         }
-        downloadCSV(result.data, `${report.label}_Sporting_${todayStamp()}.csv`)
+        await downloadReportExcel(report, result.data, todayStamp())
         setMessage({ type: 'success', text: `Reporte de ${report.label} descargado` })
         setTimeout(() => setMessage(null), 3000)
       } else {
         setMessage({ type: 'error', text: `No se pudo generar el reporte de ${report.label}` })
         setTimeout(() => setMessage(null), 3500)
       }
-    } catch {
+    } catch (error) {
+      console.error(`Error generando el reporte de ${report.label}:`, error)
       setMessage({ type: 'error', text: `Ocurrió un error generando el reporte de ${report.label}` })
       setTimeout(() => setMessage(null), 3500)
     } finally {
       setLoadingId(null)
     }
+  }
+
+  const handleBackToReports = () => {
+    setSelectedId(null)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const selected = REPORTS.find((r) => r.id === selectedId) || null
@@ -130,14 +103,18 @@ const ReportsView = () => {
     const Icon = selected.icon
     return (
       <div className="rep-page">
+        <div className="rep-detail-backbar">
+          <Button
+            variant="secondary"
+            aria-label="Volver a la lista de reportes"
+            onClick={handleBackToReports}
+          >
+            ← Volver a reportes
+          </Button>
+        </div>
         <PageHeader
           title={selected.label}
           description="Detalle del reporte y descarga"
-          actions={
-            <Button variant="secondary" onClick={() => setSelectedId(null)}>
-              ← Volver
-            </Button>
-          }
         />
         {message && (
           <AlertMessage type={message.type} message={message.text} onClose={() => setMessage(null)} />
@@ -212,9 +189,9 @@ const ReportsView = () => {
 
         <div className="rep-download-wrap">
           <Button onClick={() => handleExport(selected)} disabled={loadingId !== null}>
-            {loadingId === selected.id ? 'Generando...' : 'Descargar Excel (CSV)'}
+            {loadingId === selected.id ? 'Generando...' : 'Descargar Excel (.xlsx)'}
           </Button>
-          <p className="rep-download-hint">Archivo CSV compatible con Excel y Hojas de cálculo.</p>
+          <p className="rep-download-hint">Libro de Excel con formato, filtros y fechas organizadas.</p>
         </div>
       </div>
     )

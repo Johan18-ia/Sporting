@@ -1,63 +1,68 @@
 
-// src/models/TournamentModel.js
-class TournamentModel {
-  static initLocalStorage() {
-    if (!localStorage.getItem('sporting_tournaments')) {
-      localStorage.setItem('sporting_tournaments', JSON.stringify([
-        { id: 1, name: 'Copa Infantil Sporting 2026', category: '2014', status: 'Inscripciones', students: [] },
-        { id: 2, name: 'Torneo Interescuelas Microfútbol', category: '2012', status: 'En Progreso', students: [] }
-      ]));
-    }
-  }
+import httpService from '../services/httpService'
+import API_CONFIG from '../config/api'
 
+class TournamentModel {
   static async getAllTournaments() {
-    this.initLocalStorage();
     try {
-      const data = JSON.parse(localStorage.getItem('sporting_tournaments'));
-      return { success: true, data };
+      const response = await httpService.get(API_CONFIG.ENDPOINTS.TOURNAMENTS, true)
+      return { success: true, data: Array.isArray(response?.data) ? response.data : [] }
     } catch (error) {
-      return { success: false, message: 'Error al recuperar los torneos' };
+      return { success: false, message: error.message || 'Error al recuperar los torneos' }
     }
   }
 
   static async createTournament(tournamentData) {
-    this.initLocalStorage();
     try {
-      const tournaments = JSON.parse(localStorage.getItem('sporting_tournaments'));
-      const newTournament = {
-        id: tournaments.length > 0 ? Math.max(...tournaments.map(t => t.id)) + 1 : 1,
-        name: tournamentData.name,
-        category: tournamentData.category,
-        status: 'Inscripciones',
-        students: []
-      };
-      tournaments.push(newTournament);
-      localStorage.setItem('sporting_tournaments', JSON.stringify(tournaments));
-      return { success: true, data: newTournament };
+      const response = await httpService.post(
+        API_CONFIG.ENDPOINTS.TOURNAMENT_CREATE,
+        tournamentData,
+        true
+      )
+      return { success: true, data: response.data || response }
     } catch (error) {
-      return { success: false, message: 'Error al guardar el torneo' };
+      return { success: false, message: error.message || 'Error al guardar el torneo' }
     }
   }
 
-  static async addStudentToTournament(tournamentId, student) {
-    this.initLocalStorage();
+  static async deleteTournament(tournamentId) {
     try {
-      const tournaments = JSON.parse(localStorage.getItem('sporting_tournaments'));
-      const index = tournaments.findIndex(t => t.id === parseInt(tournamentId));
-      
-      if (index === -1) return { success: false, message: 'Torneo no encontrado' };
-      
-      // Validar si el estudiante ya está inscrito
-      const alreadyInscribed = tournaments[index].students.some(s => s.id === student.id);
-      if (alreadyInscribed) {
-        return { success: false, message: 'El estudiante ya se encuentra inscrito en este torneo' };
-      }
-
-      tournaments[index].students.push(student);
-      localStorage.setItem('sporting_tournaments', JSON.stringify(tournaments));
-      return { success: true, data: tournaments[index] };
+      const endpoint = API_CONFIG.ENDPOINTS.TOURNAMENT_DELETE.replace(':id', tournamentId)
+      const response = await httpService.delete(endpoint, true)
+      return { success: true, data: response.data || response }
     } catch (error) {
-      return { success: false, message: 'Error al inscribir al estudiante' };
+      return { success: false, message: error.message || 'Error al eliminar el torneo' }
+    }
+  }
+
+  static async addTeamToTournament(tournamentId, teamId) {
+    try {
+      const endpoint = API_CONFIG.ENDPOINTS.TOURNAMENT_TEAM_REGISTER.replace(':id', tournamentId)
+      const response = await httpService.post(endpoint, { teamId }, true)
+      return { success: true, data: response.data || response }
+    } catch (error) {
+      return { success: false, message: error.message || 'Error al inscribir al equipo' }
+    }
+  }
+
+  static async removeTeamFromTournament(tournamentId, teamId) {
+    try {
+      const endpoint = API_CONFIG.ENDPOINTS.TOURNAMENT_TEAM_REMOVE
+        .replace(':id', tournamentId)
+        .replace(':teamId', teamId)
+      const response = await httpService.delete(endpoint, true)
+      return { success: true, data: response.data || response }
+    } catch (error) {
+      return { success: false, message: error.message || 'Error al retirar el equipo' }
+    }
+  }
+
+  static async getMyTournaments() {
+    try {
+      const response = await httpService.get(API_CONFIG.ENDPOINTS.STUDENT_MY_TOURNAMENTS, true)
+      return { success: true, data: Array.isArray(response?.data) ? response.data : [] }
+    } catch (error) {
+      return { success: false, message: error.message || 'Error al cargar tus torneos' }
     }
   }
 }

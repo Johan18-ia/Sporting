@@ -18,6 +18,7 @@ const scheduleRoutes = require('./routes/scheduleRoutes');
 const tournamentRoutes = require('./routes/tournamentRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const studentRoutes = require('./routes/studentRoutes');
+const teamRoutes = require('./routes/teamRoutes');
 
 // ============================================
 // MIDDLEWARES GLOBALES
@@ -31,6 +32,7 @@ app.use(express.urlencoded({ extended: true }));
 // ============================================
 app.use(cors({
     origin: [
+        'https://nube-sporty-web.pages.dev',
         'http://10.1.202.105',
         'http://10.1.202.105:3000',        // ← Backend
         'http://10.1.202.105:5173',        // ← Web
@@ -87,6 +89,7 @@ app.use('/api/categories', categoryRoutes);      // ← CAMBIADO A PLURAL
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/tournaments', tournamentRoutes);
 app.use('/api/students', studentRoutes);
+app.use('/api/teams', teamRoutes);
 
 // ============================================
 // ENDPOINTS DE PRUEBA
@@ -103,7 +106,8 @@ app.get('/', (req, res) => {
             products: '/api/products',
             schedules: '/api/schedules',
             tournaments: '/api/tournaments',
-            students: '/api/students'
+            students: '/api/students',
+            teams: '/api/teams'
         }
     });
 });

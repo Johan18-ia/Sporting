@@ -69,10 +69,32 @@ router.get(
  *             type: object
  *             required:
  *               - name
+ *               - id_category
+ *               - tournament_date
+ *               - start_time
+ *               - end_time
+ *               - location
  *             properties:
  *               name:
  *                 type: string
  *                 example: "Torneo Intercolegial 2026"
+ *               id_category:
+ *                 type: integer
+ *               tournament_date:
+ *                 type: string
+ *                 format: date
+ *               start_time:
+ *                 type: string
+ *                 example: "09:00"
+ *               end_time:
+ *                 type: string
+ *                 example: "12:00"
+ *               location:
+ *                 type: string
+ *               team_ids:
+ *                 type: array
+ *                 items:
+ *                   type: integer
  *     responses:
  *       201:
  *         description: Torneo creado
@@ -88,10 +110,10 @@ router.post(
 
 /**
  * @swagger
- * /api/tournaments/{id}/enroll:
+ * /api/tournaments/{id}/teams:
  *   post:
  *     tags: [Tournaments]
- *     summary: Inscribir un estudiante en un torneo
+ *     summary: Inscribir un equipo en un torneo
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -107,26 +129,33 @@ router.post(
  *         application/json:
  *           schema:
  *             type: object
- *             required: [studentId]
+ *             required: [teamId]
  *             properties:
- *               studentId:
+ *               teamId:
  *                 type: integer
- *                 description: ID del perfil de estudiante
+ *                 description: ID del equipo participante
  *     responses:
  *       201:
- *         description: Estudiante inscrito
+ *         description: Equipo inscrito
  *       401:
  *         description: Token ausente o inválido
  *       403:
  *         description: Rol no autorizado
  *       409:
- *         description: El estudiante ya está inscrito
+ *         description: El equipo ya está inscrito
  */
 router.post(
-    '/:id/enroll',
+    '/:id/teams',
     verifyToken,
     authorizeRoles(['admin', 'seller']),
-    tournamentController.enroll
+    tournamentController.addTeam
+);
+
+router.delete(
+    '/:id/teams/:teamId',
+    verifyToken,
+    authorizeRoles(['admin', 'seller']),
+    tournamentController.removeTeam
 );
 
 router.delete(
